@@ -1,0 +1,17 @@
+{
+ "frozen_at": "2026-12-23T19:15",
+ "model": "gemini:gemini-3.5-flash-lite",
+ "temperature": 0,
+ "test_sample": "--split test --limit 22 (396 answers, seed 0). Cut from 900 on 2026-12-23 because of request limits, before KGVS ran on the test set",
+ "thresholds": "default 0.5 for selfcheck and nli, no tuning",
+ "versions": {
+  "kgvs": "5c2def02",
+  "judge": "0410f5ad",
+  "selfcheck": "8f5b6a5f",
+  "nli": "d4735e3a"
+ },
+ "files": {
+  "kgvs_dynamic.py": "fb51ce1ccf918099da21829bd4e527bf553c1274b543475bcd2a00903688c119",
+  "baselines.py": "e5d17c510d2f19d5c20caf45ac368dfd1b6a41861774e1d44b69bb63075e4833"
+ }
+}

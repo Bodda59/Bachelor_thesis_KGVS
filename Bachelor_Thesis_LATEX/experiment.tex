@@ -1,0 +1,368 @@
+\chapter{Experiment}
+\label{chap:eval}
+
+This chapter presents the evaluation of KGVS on the consumer credit scoring 
+domain. The chapter is organised as follows. Section~\ref{sec:experimentSetup} 
+describes the experiment setup, covering the dataset, evaluation metrics, and 
+the models evaluated. Section~\ref{sec:results} presents the detection results, 
+first reporting overall system performance and then analysing the distribution 
+of hallucination types produced by each model.
+
+\section{Experiment Setup}
+\label{sec:experimentSetup}
+
+Each of the four evaluated LLMs was prompted with every question in the 
+dataset together with the domain context. The generated outputs were then 
+manually annotated to establish ground truth hallucination labels, recording 
+the hallucination type for each triple. KGVS was subsequently run on the same 
+outputs, and its classifications were compared against the ground truth labels 
+to compute the evaluation metrics reported in Section~\ref{sec:results}.
+
+\subsection{Dataset}
+\label{subsec:dataset}
+
+The dataset used for evaluation consists of 100 manually constructed questions 
+covering the consumer credit scoring domain, designed to cover all relationship 
+types defined in the domain context. The questions are divided into two groups: 
+40 single-relationship questions, each targeting one relationship from the 
+domain context, and 60 two-relationship questions covering all possible pairwise 
+combinations of two relationships from the context. The dataset was capped at 
+100 questions because beyond this point any additional question would repeat a 
+combination already covered, meaning the dataset achieves full combinatorial 
+coverage of the domain at this size.
+
+Ground truth hallucination labels were established manually by running each 
+prompt through each of the four LLMs and annotating the outputs triple by 
+triple. This produced a total of 1,819 triples across all models, of which 
+709 (38.98\%) were labelled as hallucinations, as shown in 
+Table~\ref{tab:hallucination_overview} and 
+Figure~\ref{fig:triples_vs_hallucinations}.
+
+\begin{table}[h]
+\centering
+\caption{Hallucination overview per model showing total generated triples, 
+total hallucinations, and hallucination rate.}
+\label{tab:hallucination_overview}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Model} & \textbf{Total Generated Triples} & 
+\textbf{Total Hallucinations} & \textbf{Hallucination Rate} \\
+\midrule
+GLM     & 379  & 135 & 35.62\% \\
+GPT     & 386  & 174 & 45.08\% \\
+LLaMA   & 649  & 218 & 33.59\% \\
+Mistral & 405  & 182 & 44.94\% \\
+\midrule
+\textbf{Total} & \textbf{1,819} & \textbf{709} & \textbf{38.98\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{chart1.png}
+\caption{Total generated triples versus total hallucinations per model.}
+\label{fig:triples_vs_hallucinations}
+\end{figure}
+
+\subsection{Evaluation Metrics}
+\label{subsec:metrics}
+
+The system is evaluated using Precision, Recall, and F1 score, which are 
+standard metrics for evaluating classification systems. In the context of 
+hallucination detection, the metrics are defined as follows:
+
+\begin{itemize}
+    \item \textbf{TP} (True Positive): a triple that was correctly identified 
+    as a hallucination with the correct category assigned.
+    \item \textbf{FP} (False Positive): a triple that was flagged as a 
+    hallucination by the system but was either not a hallucination, or was a 
+    hallucination assigned the wrong category.
+    \item \textbf{FN} (False Negative): a hallucination that the system 
+    failed to detect.
+\end{itemize}
+
+\noindent Precision measures how many of the triples flagged as hallucinations 
+by the system were actually hallucinations:
+
+\begin{equation}
+    \text{Precision} = \frac{\text{TP}}{\text{TP} + \text{FP}}
+    \label{eq:precision}
+\end{equation}
+
+\noindent Recall measures how many of the actual hallucinations were 
+successfully detected by the system:
+
+\begin{equation}
+    \text{Recall} = \frac{\text{TP}}{\text{TP} + \text{FN}}
+    \label{eq:recall}
+\end{equation}
+
+\noindent F1 score is the harmonic mean of Precision and Recall, providing 
+a single balanced measure of system performance:
+
+\begin{equation}
+    \text{F1} = \frac{2 \times \text{Precision} \times \text{Recall}}
+    {\text{Precision} + \text{Recall}}
+    \label{eq:f1}
+\end{equation}
+
+F1 score is chosen as the primary evaluation metric because both Precision 
+and Recall are important in hallucination detection. Missing a hallucination 
+(low Recall) is dangerous because it allows incorrect information to go 
+undetected, while incorrectly flagging a correct triple (low Precision) 
+reduces the reliability and trustworthiness of the system. The F1 score 
+balances both concerns into a single metric.
+
+The evaluation also includes a direct comparison between two conditions: 
+the LLM alone, in which hallucinations are left undetected, and the LLM 
+augmented with KGVS symbolic verification. This comparison directly answers 
+the second supporting research question — whether adding a symbolic reasoning 
+layer significantly reduces undetected errors compared to relying on the LLM 
+alone.
+
+Triples assigned an Unverifiable status are excluded from all metric 
+calculations, as they represent the system's verification boundary rather 
+than a detection outcome.
+
+\subsection{Models}
+\label{subsec:models}
+
+Four LLMs were evaluated in this experiment, covering both open-source and 
+closed-source models of varying sizes and architectures. The models were 
+selected to provide a diverse evaluation of the system across different LLM 
+behaviours and output styles.
+
+\textbf{GLM-4.7}~\cite{glm2024} is an open-source large language model 
+developed by Tsinghua University, designed for strong performance across 
+diverse natural language processing tasks.
+
+\textbf{GPT-4.1}~\cite{openai2023gpt4} is a closed-source large language 
+model developed by OpenAI, known for its strong reasoning and 
+instruction-following capabilities across a wide range of tasks.
+
+\textbf{LLaMA~3.3~70B}~\cite{touvron2023llama} is an open-source large 
+language model developed by Meta, offering competitive performance at a 
+70 billion parameter scale.
+
+\textbf{Mistral Large}~\cite{mistralai2024large} is a closed-source large 
+language model developed by Mistral AI, accessed via the Mistral dashboard 
+using the \texttt{mistral-large-latest} model identifier.
+
+\section{Results}
+This section covers the results of the system evaluation by showing the value the system add compared to using LLM alone, showing the overall system performance and precision and recall for each model and finally discussing the hallucinations types generated and detected.
+\label{sec:results}
+
+\subsection{LLM Alone vs.\ LLM with Symbolic Verification}
+\label{subsec:baseline_comparison}
+
+Before reporting fine-grained detection metrics, it is important to establish 
+the value added by the KGVS verification layer. Without any detection system, 
+all hallucinations produced by the LLM go undetected. Table~\ref{tab:baseline} 
+compares this baseline condition --- the LLM alone --- against the LLM 
+augmented with KGVS symbolic verification, showing for each model the total 
+number of hallucinations present in the output, the number caught by KGVS, 
+the number missed, and the resulting detection rate.
+
+\begin{table}[h]
+\centering
+\caption{Comparison of LLM alone versus LLM with KGVS symbolic verification. 
+Without the system, all hallucinations go undetected. The detection rate 
+reflects the proportion of actual hallucinations successfully caught by KGVS.}
+\label{tab:baseline}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Model} & \textbf{Hallucinations} & \textbf{Caught by} & 
+\textbf{Missed} & \textbf{Detection} \\
+               & \textbf{without system} & \textbf{system (TP)} & 
+\textbf{(FN)}   & \textbf{rate} \\
+\midrule
+GLM     & 135 & 133 & 2  & 98.52\% \\
+GPT     & 174 & 171 & 3  & 98.28\% \\
+LLaMA   & 218 & 212 & 6  & 97.25\% \\
+Mistral & 182 & 174 & 8  & 95.60\% \\
+\midrule
+\textbf{Overall} & \textbf{709} & \textbf{690} & \textbf{19} 
+& \textbf{97.32\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Without KGVS, 709 hallucinations across all four models would go entirely 
+undetected. With KGVS, 690 of those hallucinations are correctly identified 
+and categorised, leaving only 19 undetected. This represents a detection 
+rate of 97.32\% overall, rising to 98.52\% for GLM, the best-performing 
+model. These results directly answer the second supporting research 
+question: adding a symbolic verification layer reduces undetected errors 
+from 100\% to approximately 2.7\% on average, a substantial improvement 
+that the LLM alone cannot achieve.
+
+\subsection{System Detection Performance}
+\label{subsec:accuracy}
+
+Table~\ref{tab:f1_scores} presents the full detection performance of KGVS 
+across the four evaluated models in terms of Precision, Recall, and F1 
+score. Figure~\ref{fig:system_accuracy} provides a visual comparison across 
+models.
+
+\begin{table}[h]
+\centering
+\caption{System detection performance per model showing TP, FP, FN, 
+Precision, Recall, and F1 score.}
+\label{tab:f1_scores}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Model} & \textbf{TP} & \textbf{FP} & \textbf{FN} & 
+\textbf{Precision} & \textbf{Recall} & \textbf{F1 Score} \\
+\midrule
+GLM     & 133 & 8   & 2  & 94.33\% & 98.52\% & 96.38\% \\
+GPT     & 171 & 9   & 3  & 95.00\% & 98.28\% & 96.61\% \\
+LLaMA   & 212 & 54  & 6  & 79.70\% & 97.25\% & 87.60\% \\
+Mistral & 174 & 34  & 8  & 83.65\% & 95.60\% & 89.23\% \\
+\midrule
+\textbf{Overall} & \textbf{690} & \textbf{105} & \textbf{19} & 
+\textbf{86.79\%} & \textbf{97.32\%} & \textbf{91.75\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\textwidth]{chart2.png}
+\caption{System accuracy per model showing Precision, Recall, and F1 score. 
+The dashed line marks the overall system F1 of 91.75\%.}
+\label{fig:system_accuracy}
+\end{figure}
+
+KGVS achieved an overall F1 score of 91.75\%, demonstrating the 
+effectiveness of knowledge graph verification for hallucination detection. 
+Recall is consistently high across all models, ranging from 95.60\% to 
+98.52\%, indicating that the system rarely misses an actual hallucination 
+once it has been produced. Precision, however, varies more widely across 
+models, ranging from 79.70\% for LLaMA to 95.00\% for GPT. This gap 
+between precision and recall indicates that the system's main source of 
+error is not missing hallucinations but incorrectly flagging correct triples 
+or assigning the wrong category to detected ones.
+
+The large gap in precision between LLaMA (79.70\%) and the other three 
+models (83.65\%--95.00\%) is notable.  This is because LLaMA produced more unstructured and verbose 
+text that produces triples which can make the system wrongly flag triples as hallucinations or flaging it as wrong category. This suggests that KGVS 
+performs more precisely when the evaluated LLM closely follows structured 
+output instructions, and that verbose or loosely structured output 
+degrades precision without significantly affecting recall.
+
+\subsection{Hallucination Type Analysis}
+\label{subsec:hallucinationType}
+
+Table~\ref{tab:hallucination_types} presents the breakdown of hallucination 
+types per model, showing the number generated, correctly detected, missed, 
+and incorrectly categorised. The ``Wrong'' column counts detections where 
+the system flagged a triple but assigned an incorrect category label --- 
+these are counted as false positives in the precision calculation above.
+
+\begin{table}[h]
+\centering
+\caption{Hallucination type breakdown per model showing generated, correctly 
+detected, missed, and incorrectly categorised hallucinations. The ``Wrong'' 
+column counts detections assigned an incorrect category.}
+\label{tab:hallucination_types}
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Model} & \textbf{Type} & \textbf{Gen.} & 
+\textbf{Correct} & \textbf{Missed} & \textbf{Wrong} \\
+\midrule
+\multirow{4}{*}{GLM}
+ & Fabricated Fact       & 131 & 129 & 2 & 5 \\
+ & Rule Violation        & 1   & 1   & 0 & 5 \\
+ & Predicate Mismatch    & 0   & 0   & 0 & 0 \\
+ & Logical Inconsistency & 3   & 3   & 0 & 0 \\
+\midrule
+\multirow{4}{*}{GPT}
+ & Fabricated Fact       & 149 & 146 & 3 & 6 \\
+ & Rule Violation        & 14  & 14  & 0 & 4 \\
+ & Predicate Mismatch    & 8  & 8  & 0 & 0 \\
+ & Logical Inconsistency & 3   & 3   & 0 & 2 \\
+\midrule
+\multirow{4}{*}{LLaMA}
+ & Fabricated Fact       & 189 & 185 & 4 & 33 \\
+ & Rule Violation        & 14  & 14  & 0 & 20 \\
+ & Predicate Mismatch    & 3   & 3   & 0 & 3  \\
+ & Logical Inconsistency & 11  & 9  & 2 & 3  \\
+\midrule
+\multirow{4}{*}{Mistral}
+ & Fabricated Fact       & 152 & 146 & 6 & 12 \\
+ & Rule Violation        & 12  & 10  & 2 & 9 \\
+ & Predicate Mismatch    & 12  & 12  & 0 & 0 \\
+ & Logical Inconsistency & 7   & 7   & 0 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Several patterns emerge from the type-level breakdown. Fabricated facts are 
+the most frequent hallucination type across all four models, accounting for 
+the majority of hallucinations in every case. This is expected in a 
+closed-domain structured output setting: LLMs most commonly hallucinate by 
+inventing entity values that do not exist in the knowledge graph, rather 
+than violating explicit domain constraints. The fabricated fact category is 
+also the one KGVS detects most reliably, with missed counts of 2, 3, 5, and 
+6 out of 131, 149, 189, and 151 generated instances respectively.
+
+Predicate mismatch is the least frequent hallucination type across all 
+models. This is because predicate mismatch requires a known predicate to be 
+applied to a subject for which no such relationship exists in the database 
+--- a failure mode that arises less frequently than entity-level fabrication, 
+and also because the domain contains relationships that apply only to 
+specific credit score bands rather than all entities uniformly.
+
+Logical inconsistencies are rare for GLM and GPT, with only 3 instances 
+each, but more frequent for LLaMA (11) and Mistral (7). This reflects that 
+GLM and GPT, when following structured output instructions, tend to produce 
+consistent single values per subject-predicate pair and maintain monotonic 
+ordering naturally. LLaMA's higher count of logical inconsistencies is 
+consistent with its more verbose output style, which increases the chance 
+of generating contradictory values across a longer response.
+
+LLaMA's false positive count for Rule Violation (20 wrong out of 14 actual) 
+is particularly notable: the system flagged more rule violations than 
+actually existed in the ground truth. This suggests that LLaMA's 
+unstructured additional output generates triples with values that superficially 
+resemble rule violations --- such as out-of-range numbers appearing in 
+explanatory text rather than as genuine factual claims --- which the 
+constraint-checking pass incorrectly flags. This is the primary driver of 
+LLaMA's lower precision score and represents the main limitation of the 
+current system when processing verbose, loosely structured LLM output.
+
+\section{Summary of Research Question Answers}
+\label{sec:answers-summary}
+
+The experimental results answer each research question as follows.
+
+\textbf{Central research question:} \textit{How can symbolic domain knowledge be used to detect logically or factually inconsistent LLM outputs?} \\
+The system extracts triples from the LLM output, canonicalizes predicates, detects logical inconsistencies among triples, and verifies factual consistency against a structured knowledge graph using direct triple-to-triple comparison. This approach achieved a 97.32\% detection rate and a 91.75\% F1 score. (Supported by Chapter~3 (system design), Table~4.2, and Table~4.3.)
+
+\textbf{SQ1:} \textit{What kinds of hallucinations can be detected through constraint checking against a structured symbolic knowledge base?} \\
+Six distinct hallucination types are detected: three factual (Rule Violation, Fabricated Fact, Predicate Mismatch) and three logical (Direct Conflict, Monotonicity Violation, Tier Order Violation). (Supported by Section~3.1.1 and Table~4.4.)
+
+\textbf{SQ2:} \textit{Does adding a symbolic reasoning layer significantly reduce undetected errors compared to relying on the LLM alone?} \\
+Yes. Without KGVS, all 709 hallucinations go undetected; with KGVS only 19 remain undetected — a reduction of 97.32\%. Detection rates per model range from 95.60\% to 98.52\%. (Supported by Section~4.2.1 and Table~4.2.)
+
+\section{Chapter Summary}
+\label{sec:eval_summary}
+
+This chapter evaluated KGVS on a custom dataset of 100 domain-specific 
+questions across four LLMs. The experiment setup was described in 
+Section~\ref{sec:experimentSetup}, covering the dataset construction, 
+evaluation metrics, and the models evaluated. Section~\ref{sec:results} 
+reported the results in three parts. First, a direct comparison between 
+the LLM alone and the LLM augmented with KGVS showed that the symbolic 
+verification layer reduces undetected hallucinations from 100\% to 
+approximately 2.7\% on average, with a detection rate of 97.32\% overall. 
+Second, the full precision, recall, and F1 analysis showed an overall F1 
+of 91.75\%, with consistently high recall across all models and precision 
+varying primarily with the verbosity of the evaluated LLM's output. Third, 
+the hallucination type breakdown identified fabricated facts as the dominant 
+hallucination type, logical inconsistencies as rare in structured output, 
+and LLaMA's verbose output style as the primary source of false positives 
+in the current system. The following chapter summarises these findings, 
+answers the central research question, and outlines directions for future 
+work.

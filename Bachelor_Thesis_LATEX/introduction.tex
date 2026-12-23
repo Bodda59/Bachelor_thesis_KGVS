@@ -1,0 +1,151 @@
+\chapter{Introduction}
+\label{chap:intro}
+
+Language modelling has evolved through four stages, progressing from pure text generation to complex task solving~\cite{zhao2023survey}. Models like 
+GPT-4~\cite{openai2023gpt4}, LLaMA~\cite{touvron2023llama}, and 
+Gemini~\cite{anil2023gemini} can now handle tasks of varying complexity, 
+and results on standard benchmarks demonstrate that these models can be 
+applied to a wide range of fields including medicine, education, 
+mathematical problem solving, and coding. However, the growing 
+capabilities of these models and the increasing reliance on them make it 
+important to identify and address the problems they tend to produce.
+
+
+
+\section{Motivation and Research Questions}
+LLMs have shown strong performance across different tasks, but they tend 
+to hallucinate by producing nonfactual and logically inconsistent 
+information relative to the source content~\cite{huang2025survey, 
+ji2023survey}. This is a critical concern because LLMs produce these 
+hallucinations in a fluent and confident manner, making them difficult 
+to identify without an automatic detection system~\cite{ji2023survey}. 
+Addressing this problem is especially important when LLMs are used in 
+high-stakes domains such as finance, medicine, and legal practice, where 
+hallucinations can lead to severe real-world consequences including 
+financial loss, patient safety risks, and legal misjudgments.
+
+Existing hallucination detection methods fall into two main categories: 
+zero-resource approaches that rely on self-consistency across multiple 
+LLM samples, and external knowledge-based approaches that consult an 
+outside source. Both categories have fundamental limitations that 
+prevent them from reliably detecting all hallucinations in closed 
+domains. A detailed analysis of these limitations, including their 
+consequences for hallucination detection, is given in 
+Chapter~\ref{chap:background}.
+
+These limitations motivate the central research question of this thesis:
+
+\begin{quote}
+\textit{How can symbolic domain knowledge be used to detect logically 
+or factually inconsistent LLM outputs?}
+\end{quote}
+
+Two supporting questions guide the investigation:
+
+\begin{enumerate}
+    \item What kinds of hallucinations can be detected through 
+    constraint checking against a structured symbolic knowledge base?
+    \item Does adding a symbolic reasoning layer significantly reduce 
+    undetected errors compared to relying on the LLM alone?
+\end{enumerate}
+
+\section{Research Objective}
+\label{sec:objective}
+
+The objective of this thesis is to design and evaluate a closed-domain 
+hallucination detection system that uses a structured knowledge graph 
+as a symbolic reference to verify LLM outputs through direct 
+triple-to-triple comparison using LLMs . Specifically, this thesis aims to 
+demonstrate that structured symbolic knowledge enables fine-grained 
+categorisation of both factual and logical hallucinations, and that 
+a symbolic verification layer significantly reduces undetected errors 
+compared to relying on the LLM alone.
+
+\section{Proposed Approach: KGVS}
+\label{sec:kgvs_approach}
+
+To answer these questions, this thesis proposes KGVS (Knowledge Graph 
+Verification System), a neurosymbolic hallucination detection pipeline 
+that verifies LLM outputs against a structured knowledge graph. Instead of checking against unstructured reference text, relying on 
+self-consistency, or using task-specific NLI models, KGVS performs 
+direct triple-to-triple comparison by using the LLM to perform semantic 
+matching over structured evidence.. Additionally, KGVS 
+explicitly detects logical inconsistencies between triples extracted 
+from the same LLM output and provides fine-grained categorisation of 
+the hallucinations produced, addressing both supporting questions 
+simultaneously.
+
+KGVS operates in a closed domain, and the domain chosen to evaluate 
+the system is consumer credit scoring. This domain was selected because 
+it is a high-stakes setting with clearly formalisable rules that 
+naturally trigger LLM hallucinations, making it well-suited for 
+symbolic verification. KGVS is a five-stage pipeline that begins with 
+triple extraction from the LLM output, followed by predicate 
+canonicalization against the knowledge graph schema, logical 
+inconsistency detection, evidence retrieval from the knowledge graph 
+database, and finally factual inconsistency detection through direct 
+triple-to-triple comparison against the retrieved evidence.
+
+KGVS operates in a closed domain — a bounded subject area whose 
+facts and rules are fully enumerable and can be stored in a 
+structured knowledge base prior to deployment — where the domain 
+chosen to evaluate the system is consumer credit scoring.
+
+\section{Contributions}
+\label{sec:contributions}
+
+The main contributions of this thesis are as follows:
+
+\begin{itemize}
+
+    \item We propose KGVS (Knowledge Graph Verification System), a 
+    neurosymbolic closed-domain hallucination detection system that 
+    verifies LLM outputs against a structured knowledge graph through 
+    direct triple-to-triple comparison, without relying on NLI models 
+    or unstructured text verification.
+
+    \item We introduce a dedicated logical inconsistency detection 
+    stage that identifies three types of logical contradictions between 
+    triples extracted from the same LLM output: direct conflict, 
+    monotonicity violation, and tier order violation.
+
+    \item We introduce a fine-grained hallucination categorisation 
+    scheme that classifies detected hallucinations into factual 
+    inconsistency subtypes (rule violation, fabricated fact and predicate 
+    mismatch) and logical inconsistency subtypes 
+    (direct conflict, monotonicity violation, and tier order violation).
+
+    \item We introduce a dedicated factual inconsistency detection 
+    stage that identifies factual hallucinations in LLM outputs by 
+    comparing extracted triples directly against evidence retrieved 
+    from the knowledge graph, without relying on NLI models.
+
+    \item We evaluate KGVS across four LLMs on a custom domain-specific 
+    dataset of 100 questions, demonstrating the effectiveness of 
+    structured symbolic knowledge for hallucination detection in 
+    closed-domain settings.
+
+\end{itemize}
+
+\section{Thesis Outline}
+
+The remainder of this thesis is organized as follows:
+\begin{itemize}
+    \item Chapter~\ref{chap:background} reviews the background on LLM 
+    hallucinations, knowledge augmentation approaches, constrained 
+    generation methods, and existing hallucination detection approaches 
+    covering both zero-resource and external knowledge-based methods.
+    
+    \item Chapter~\ref{chap:Methodology} presents the design and implementation 
+    of KGVS, detailing each stage of the five-stage pipeline along with 
+    the model selection experiments conducted at each stage.
+    
+    \item Chapter~\ref{chap:eval} presents the evaluation of KGVS 
+    across four LLMs on a custom domain-specific dataset, reporting 
+    the detection results and analyzing the system performance across 
+    different hallucination types.
+    
+    \item Chapter~\ref{chap:conc} summarizes the findings of this 
+    thesis, discusses the limitations of the proposed system, and 
+    outlines directions for future work.
+\end{itemize}
