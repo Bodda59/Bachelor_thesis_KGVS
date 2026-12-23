@@ -235,6 +235,7 @@ def process(examples, check, out, config, workers=3):
         if ex["id"] not in done:
             by_source[ex["source_id"]].append(ex)
     stop, lock, count = threading.Event(), threading.Lock(), Counter()
+    already = len(done & {e["id"] for e in examples})
 
     def check_source(group):
         for ex in group:
@@ -254,11 +255,18 @@ def process(examples, check, out, config, workers=3):
                 count["saved"] += 1
                 f.write(json.dumps({**row, "config": config, **result}, ensure_ascii=False) + "\n")
                 f.flush()
+                if count["saved"] % 10 == 0:
+                    print(f"{time.strftime('%H:%M')}  {already + count['saved']} of {len(examples)} answers done", flush=True)
 
     with open(out, "a", encoding="utf-8") as f, ThreadPoolExecutor(workers) as pool:
-        for job in as_completed([pool.submit(check_source, g) for g in by_source.values()]):
-            job.result()
-    total = len(done & {e["id"] for e in examples}) + count["saved"]
+        try:
+            for job in as_completed([pool.submit(check_source, g) for g in by_source.values()]):
+                job.result()
+        except KeyboardInterrupt:
+            stop.set()  # finish the answers in progress, start no new ones
+            print("Stopping. Everything finished so far is saved.", flush=True)
+            raise SystemExit(130)
+    total = already + count["saved"]
     print(f"{config["method"]}: {total} of {len(examples)} answers done, {count['failed']} failed -> {out}")
     if stop.is_set():
         print("Stopped at the rate limit. Run the same command again later to continue.")

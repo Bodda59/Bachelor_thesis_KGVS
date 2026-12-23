@@ -1,6 +1,6 @@
 """Test 5: LettuceDetect, a small model trained on RAGTruth's training answers (MIT license).
 
-    python run_ragtruth.py --method lettucedetect --limit 50
+    python run_ragtruth.py --method lettucedetect --limit 22
 
 It marks every word of the answer as supported or not. Input as in its own code: RAGTruth's
 prompt and the answer, shortened to 4,096 tokens on the side of the prompt. An answer is

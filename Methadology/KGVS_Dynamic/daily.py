@@ -15,7 +15,10 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MAIN, SECOND = 50, 5  # sources per task type: 900 and 90 answers
+SELFCHECK_PYTHON = HERE.parent / "venv_selfcheck" / "bin" / "python"
+# On hold until the professor has decided. True puts the original SelfCheckGPT back into tests 1 and 3.
+USE_SELFCHECK = False
+MAIN, SECOND = 22, 5  # sources per task type: 396 and 90 answers
 
 
 def ragtruth(test, method, model, limit=MAIN):
@@ -31,16 +34,34 @@ def credit(method, model="gemini"):
             "file": HERE / "results" / f"credit_{model}_{method}.jsonl", "command": ["credit.py", "--method", method]}
 
 
+def original(step, data, test, need=None):
+    """The original SelfCheckGPT: Gemini writes extra answers, the authors' package scores them here."""
+    first = step == "sample"
+    prefix = "credit: " if data == "credit" else ""
+    return {"test": test, "what": prefix + ("selfcheck answers" if first else "selfcheck"),
+            "where": "gemini" if first else "local", "need": need, "times": 5 if first and data == "credit" else 1,
+            "file": HERE / "samples" / f"{data}_gemini.jsonl" if first
+            else HERE / "results" / f"{'credit' if data == 'credit' else 'test'}_local_selfcheck-nli.jsonl",
+            "python": None if first else SELFCHECK_PYTHON,
+            "after": None if first else (HERE / "samples" / f"{data}_gemini.jsonl"),
+            "hold": not USE_SELFCHECK, "command": ["selfcheck_original.py", step, "--data", data]}
+
+
 PARTS = [
     ragtruth(1, "nli", "local"),
     ragtruth(5, "lettucedetect", "local"),
     ragtruth(1, "judge", "gemini"),
-    ragtruth(1, "selfcheck", "gemini"),
+    original("sample", "ragtruth", 1, MAIN * 3 * 20),
     ragtruth(1, "kgvs", "gemini"),
+    original("score", "ragtruth", 1, MAIN * 18),
     {"test": 3, "what": "credit: write answers", "where": "gemini", "need": 200,
      "file": HERE / "credit" / "answers.jsonl", "command": ["credit.py", "--generate"]},
-    *(credit(m) for m in ("judge", "selfcheck", "kgvs", "kgvs-no-rules")),
+    credit("judge"),
+    original("sample", "credit", 3),
+    credit("kgvs"),
+    credit("kgvs-no-rules"),
     credit("nli", "local"),
+    original("score", "credit", 3),
     ragtruth(2, "kgvs-graph-only", "gemini"),
     ragtruth(6, "judge", "groq", SECOND),
     ragtruth(6, "kgvs", "groq", SECOND),
@@ -59,21 +80,21 @@ def needed(part):
     if part["need"]:
         return part["need"]
     from credit import ANSWERS, load_credit
-    return len(list(load_credit())) if lines(ANSWERS) == 200 else 200
+    return (len(list(load_credit())) if lines(ANSWERS) == 200 else 200) * part.get("times", 1)
 
 
 def status():
     print(f"{'test':<6}{'part':<26}{'runs on':<10}{'done':>12}")
     for p in PARTS:
         done, need = lines(p["file"]), needed(p)
-        print(f"{p['test']:<6}{p['what']:<26}{p['where']:<10}{f'{done} / {need}':>12}{'  finished' if done >= need else ''}")
+        print(f"{p['test']:<6}{p['what']:<26}{p['where']:<10}{f'{min(done, need)} / {need}':>12}{'  finished' if done >= need else '  on hold' if p.get('hold') else ''}")
     print("Test 2 (other ablations) and test 4 (rating pages) use the finished KGVS results of test 1.")
 
 
-def start(command):
+def start(command, python=None):
     """Run one part and show its output. True if it stopped at a rate limit."""
     limited = False
-    with subprocess.Popen([sys.executable, "-u", *command], cwd=HERE, stdout=subprocess.PIPE,
+    with subprocess.Popen([str(python or sys.executable), "-u", *command], cwd=HERE, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True) as p:
         for line in p.stdout:
             print(line, end="", flush=True)
@@ -83,17 +104,25 @@ def start(command):
 
 def run(where, only=None):
     for p in PARTS:
-        if p["where"] != where or (only and p["test"] != only):
+        if p.get("hold") or p["where"] != where or (only and p["test"] != only):
             continue
-        if p["what"].startswith("credit: ") and "--method" in p["command"] and lines(HERE / "credit" / "answers.jsonl") < 200:
+        if p["what"].startswith("credit: ") and "--generate" not in p["command"] and lines(HERE / "credit" / "answers.jsonl") < 200:
             print("Skipped the credit part: its answers are not written yet (gemini line).")
             continue
+        if p.get("after") and lines(p["file"]) < needed(p):
+            source = next(q for q in PARTS if q["file"] == p["after"])
+            if lines(p["after"]) < needed(source):
+                print(f"Skipped {p['what']}: its extra answers are not written yet (gemini line).")
+                continue
+            if not p["python"].exists():
+                print(f"Skipped {p['what']}: the original SelfCheckGPT is not installed yet.")
+                continue
         for _ in range(3):  # single failures are retried twice
             before = lines(p["file"])
             if before >= needed(p):
                 break
             print(f"\n== Test {p['test']}, {p['what']} on {where}: {before} of {needed(p)} done", flush=True)
-            if start(p["command"]):
+            if start(p["command"], p.get("python")):
                 print("\nToday's requests are used up. Run the same command tomorrow.")
                 return
             if lines(p["file"]) == before:
@@ -114,7 +143,10 @@ def main():
         return status()
     if not args.where:
         ap.error("choose local, gemini or groq")
-    run(args.where, args.only)
+    try:
+        run(args.where, args.only)
+    except KeyboardInterrupt:
+        print("\nStopped. Run the same command again to continue.")
 
 
 if __name__ == "__main__":

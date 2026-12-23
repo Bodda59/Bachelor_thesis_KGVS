@@ -51,23 +51,25 @@ def code(*lines):
 
 
 story += [Paragraph("KGVS test plan", P["title"]),
-          Paragraph("Six tests for the thesis and the paper. Written on 23 December 2026, before any test score was opened.", P["sub"])]
+          Paragraph("Six tests for the thesis and the paper. Written on 23 December 2026 and shortened to 396 answers the same day.", P["sub"])]
+p("<b>On hold:</b> SelfCheckGPT waits for the professor's decision. The program skips it in tests 1 and 3, and the requests and days below do not count it. "
+  "The decision has to be made before the scores of test 1 are opened.")
 p("KGVS takes the facts out of an answer, checks them against a knowledge graph and the source text, and flags the "
   "answer as hallucinated if any fact is wrong or unsupported. These six tests measure how well it does this, "
   "compared with other methods, and which parts of it matter. The version under test is frozen: the runner refuses "
   "to start the test set if the code of KGVS or the baselines has changed.")
 table([["Test", "Question it answers", "Data", "Main result"],
-       ["1. RAGTruth", "Does KGVS find hallucinations better than the judge, SelfCheckGPT and RAG + NLI?", "900 answers with human labels", "F1 table with 95% intervals"],
-       ["2. Ablations", "Which parts of KGVS help?", "The same 900 answers", "F1 without each part"],
+       ["1. RAGTruth", "Does KGVS find hallucinations better than the judge, SelfCheckGPT and RAG + NLI?", "396 answers with human labels", "F1 table with 95% intervals"],
+       ["2. Ablations", "Which parts of KGVS help?", "The same 396 answers", "F1 without each part"],
        ["3. Credit scoring", "What do the domain rules add?", "200 answers to the 100 thesis questions, labelled by code", "F1 with and without rules"],
        ["4. Explanations", "Do people agree with KGVS's verdicts and reasons?", "100 facts, two raters", "Agreement and Cohen's kappa"],
-       ["5. Trained detector", "How far is KGVS from a model trained on RAGTruth?", "The same 900 answers", "F1 of LettuceDetect"],
-       ["6. Second model", "Does the result hold with another LLM?", "90 of the 900 answers", "F1 of KGVS and the judge"]],
+       ["5. Trained detector", "How far is KGVS from a model trained on RAGTruth?", "The same 396 answers", "F1 of LettuceDetect"],
+       ["6. Second model", "Does the result hold with another LLM?", "90 of the 396 answers", "F1 of KGVS and the judge"]],
       [.17, .37, .25, .21])
 
 h1("Rules for all tests")
 p("These rules are fixed now, so the results cannot influence them.")
-bullets("<b>Main measure:</b> F1 on whole answers (does this answer contain a hallucination?) on the 900 answers of test 1.",
+bullets("<b>Main measure:</b> F1 on whole answers (does this answer contain a hallucination?) on the 396 answers of test 1.",
         "<b>Main comparison:</b> KGVS against the judge, SelfCheckGPT and RAG + NLI. All other numbers are secondary.",
         "<b>Fixed settings:</b> no tuning on test data. SelfCheckGPT and RAG + NLI flag a sentence above the default threshold of 0.5.",
         "<b>Scores stay closed</b> until all methods of a test are finished. The scoring script asks for <font face='Courier'>--open</font> and refuses if a method is incomplete.",
@@ -89,18 +91,20 @@ p("Every table also has a line for <b>flagging everything</b>. A method that doe
 
 h1("Test 1: RAGTruth, the main test")
 p("RAGTruth is a public dataset of answers written by six language models. People marked every hallucinated part. "
-  "The sample has 50 sources for each of three tasks (question answering, summaries, and descriptions of structured data), with "
-  "six answers per source: 900 answers from the official test split, drawn with a fixed random seed.")
+  "The sample has 22 sources for each of three tasks (question answering, summaries, and descriptions of structured data), with "
+  "six answers per source: 396 answers from the official test split, drawn with a fixed random seed.")
 table([["Method", "How it decides", "Sees the source"],
        ["KGVS", "Checks each fact against the graph and the source, then code checks evidence and numbers", "Yes"],
        ["LLM as a judge", "One prompt with the source and the answer", "Yes"],
-       ["SelfCheckGPT", "Writes three more answers and checks whether they agree with the answer", "Only while writing them"],
+       ["SelfCheckGPT (on hold)", "Compares each sentence with 20 extra answers to the same prompt. Scored by the authors' own package and model", "Only while writing them"],
        ["RAG + NLI", "Finds the best passages for each sentence and tests with a small model whether they support it", "Yes"]],
       [.2, .58, .22])
-p("KGVS, the judge and SelfCheckGPT use the same language model, gemini-3.5-flash-lite, so the comparison is about the method and not the model. RAG + NLI uses a DeBERTa model on this computer.")
-h2("Score, when all four are finished")
+p("KGVS, the judge and the extra answers of SelfCheckGPT use the same language model, gemini-3.5-flash-lite. RAG + NLI and the scoring of SelfCheckGPT use DeBERTa models on this computer. SelfCheckGPT is the original package (version 0.1.7) in its NLI variant, which its authors recommend, with 20 extra answers as in their paper.")
+h2("Score, when all methods are finished")
 code("python score.py results/test_gemini_kgvs.jsonl results/test_gemini_judge.jsonl \\",
-     "  results/test_gemini_selfcheck.jsonl results/test_local_nli.jsonl --open --latex table1.tex")
+     "  results/test_local_nli.jsonl \\",
+     "  --limit 22 --open --latex table1.tex")
+p("If SelfCheckGPT is used, <font face='Courier'>results/test_local_selfcheck-nli.jsonl</font> is added. <font face='Courier'>--limit 22</font> keeps only the planned 396 answers, because the RAG + NLI file holds 900.")
 
 h1("Test 2: ablations")
 p("An ablation removes one part and measures the result again. If F1 falls, the part helps. If it does not, the paper has to say so.")
@@ -131,7 +135,7 @@ table([["Score asked", "Right value"],
 p("These reading rules are part of the source text, so every method knows them. 77 of the 100 questions ask about a score that is not listed.")
 p("KGVS runs twice: with and without its domain rules. The rules know limits, such as allowed loan terms, percentage ranges and tier borders, "
   "but never the values of the table. The difference between both runs is what the symbolic part adds.")
-code("python score.py results/credit_gemini_*.jsonl results/credit_local_nli.jsonl --open")
+code("python score.py results/credit_*.jsonl --open")
 p("<b>Two notes on the table.</b> It comes from the context in the original notebook. SpecializedLoan.md has other interest rates for 48 of the 111 scores and is not used. "
   "Also, the interest rate rises slightly at 370, 440 and 455, so the claim that it always falls is left out of the source and the rules.")
 
@@ -150,11 +154,12 @@ h1("Test 5: a detector trained on RAGTruth")
 p("LettuceDetect is a small public model trained on the 15,090 training answers of RAGTruth. It learned from thousands of labelled examples of this dataset; KGVS is not trained at all. "
   "It shows how large the distance to a trained method is, and it is reported in a separate table for this reason.")
 bullets("Model: lettucedect-base-modernbert-en-v1, MIT license, 0.6 GB. Runs on this computer without requests.",
-        "Its authors report an F1 of 76.1 on the full test split of 2,700 answers. Our number will differ, because we use 900 of them.")
-code("python score.py results/test_gemini_kgvs.jsonl results/test_local_lettucedetect.jsonl --open")
+        "Its authors report an F1 of 76.1 on the full test split of 2,700 answers. Our number will differ, because we use fewer answers.")
+code("python score.py results/test_gemini_kgvs.jsonl results/test_local_lettucedetect.jsonl \\",
+     "  --limit 22 --open")
 
 h1("Test 6: a second language model")
-p("KGVS and the judge run again with gpt-oss-120b on 90 of the 900 answers (5 sources per task). If KGVS and the judge come out in the same order as with Gemini, the result does not depend on one model. "
+p("KGVS and the judge run again with gpt-oss-120b on 90 of the 396 answers (5 sources per task). If KGVS and the judge come out in the same order as with Gemini, the result does not depend on one model. "
   "With 90 answers the intervals are wide, so this test shows a direction and not a proof.")
 code("python score.py results/test_groq_kgvs.jsonl results/test_groq_judge.jsonl --open",
      "python score.py results/test_gemini_kgvs.jsonl results/test_gemini_judge.jsonl \\",
@@ -165,41 +170,52 @@ h1("Requests and time")
 p("The free limits decide the speed, not the computer. Gemini allows 500 requests per day for each project, and Groq about 100. "
   "KGVS numbers are estimates from the small runs, at about 6.5 requests per answer on RAGTruth and 4 on credit scoring.")
 table([["Test", "Part", "Runs on", "Requests"],
-       ["1", "Judge, 900 answers", "Gemini", "900"],
-       ["1", "SelfCheckGPT, 900 answers", "Gemini", "1,350"],
-       ["1", "KGVS, 900 answers", "Gemini", "about 5,900"],
-       ["1 and 5", "RAG + NLI and LettuceDetect", "This computer", "0"],
-       ["2", "Graph only, 900 answers", "Gemini", "about 5,700"],
+       ["1", "Judge, 396 answers", "Gemini", "396"],
+       ["1", "SelfCheckGPT, 20 extra answers for 66 sources", "Gemini", "on hold (1,320)"],
+       ["1", "KGVS, 396 answers", "Gemini", "about 2,600"],
+       ["1 and 5", "RAG + NLI and LettuceDetect", "This computer", "0 (finished)"],
+       ["2", "Graph only, 396 answers", "Gemini", "about 2,500"],
        ["2", "Other ablations", "Saved results", "0"],
        ["3", "Writing 200 answers", "Gemini", "200"],
-       ["3", "Judge and SelfCheckGPT", "Gemini", "1,000"],
+       ["3", "Judge", "Gemini", "200"],
+       ["3", "SelfCheckGPT, 5 extra answers per question", "Gemini", "on hold (1,000)"],
        ["3", "KGVS with and without rules", "Gemini", "about 1,800"],
        ["4", "Rating by two people", "Browser", "0"],
        ["6", "Judge and KGVS, 90 answers", "Groq", "about 680"],
-       ["<b>Total</b>", "", "", "<b>about 16,850 Gemini and 680 Groq</b>"]], [.12, .4, .22, .26])
-p("With four Gemini keys, up to 2,000 requests per day are possible: <b>about 9 days</b>, with about 3 hours of running per day. "
-  "Keys 1, 2 and 3 already proved to have separate limits. With one key alone the same work takes <b>about 34 days</b>. "
-  "Google's terms may not allow several keys as a way around the limit; a paid key avoids this question.")
+       ["<b>Total</b>", "", "", "<b>about 7,700 Gemini and 680 Groq</b>"]], [.12, .4, .22, .26])
+p("With one free Gemini key, test 1 takes <b>about 6 to 7 days</b> and all Gemini parts <b>about 16 days</b>, with about 40 minutes of running per day. SelfCheckGPT would add about 5 days, 3 of them in test 1. "
+  "With a paid key it is probably a few days. Several keys must not be combined: Google's terms forbid getting around the limit.")
 
 h1("Daily plan")
 p("Every part continues where it stopped, so each day needs only the same commands. Progress is shown without any score.")
-code("cd Methadology/KGVS_Dynamic", "source ../venv/bin/activate", "",
-     "python daily.py                          # what is finished",
-     "caffeinate -i python daily.py run gemini # until today's requests are used up",
-     "caffeinate -i python daily.py run groq   # in a second window, same time")
-table([["Day", "Gemini (2,000 requests per day)", "Next to it"],
-       ["1", "Test 1: judge, then SelfCheckGPT starts", "Tests 1 and 5 on this computer: <font face='Courier'>daily.py run local</font>. Groq starts test 6"],
-       ["2 to 4", "Test 1: SelfCheckGPT and KGVS", "Groq continues each day"],
-       ["5", "Test 1 is finished. <b>Open the scores of tests 1 and 5</b>", "Test 4: make the rating pages. Both raters start"],
-       ["5 to 6", "Test 3: answers and all methods", "Then <font face='Courier'>daily.py run local</font> again for RAG + NLI"],
-       ["7 to 9", "Test 2: graph only", "Open test 3. Groq finishes test 6"],
-       ["10", "Reserve day, then open tests 2 and 6", "Kappa for test 4, reading the 50 mistakes, tables for the thesis"]],
-      [.1, .45, .45])
-p("Gemini's limit resets at about 10:00 local time. <font face='Courier'>caffeinate</font> keeps the Mac awake; the laptop has to stay open and connected to power.")
+code("cd Methadology/KGVS_Dynamic", "",
+     "# what is finished",
+     "../venv/bin/python daily.py", "",
+     "# Gemini with one key, after 10:00",
+     "GEMINI_API_KEY_2= GEMINI_API_KEY_3= GEMINI_API_KEY_4= \\",
+     "  caffeinate -i ../venv/bin/python daily.py run gemini", "",
+     "# Groq with one key, around 21:00",
+     "GROQ_API_KEY_2= caffeinate -i ../venv/bin/python daily.py run groq")
+table([["Day", "Gemini (500 requests per day)", "Next to it"],
+       ["1", "Test 1: judge, then KGVS starts", "Groq: test 6 each evening, about 6 days"],
+       ["2 to 6", "Test 1: KGVS", "Decide on SelfCheckGPT. Find two raters for test 4"],
+       ["7", "Test 1 is finished. <b>Open the scores of test 1</b>", "Test 4: make the rating pages. Both raters start. Open test 6"],
+       ["7 to 11", "Test 3: answers and all methods", "Then <font face='Courier'>daily.py run local</font> for RAG + NLI"],
+       ["12 to 16", "Test 2: graph only", "Open test 3. Kappa for test 4, reading the 50 mistakes"],
+       ["17", "Open test 2", "Tables for the thesis"]],
+      [.12, .44, .44])
+p("Gemini's limit resets at about 10:00 local time. Groq seems to give requests back one by one over 24 hours, so once a day is enough. "
+  "<font face='Courier'>caffeinate</font> keeps the Mac awake; the laptop has to stay open and connected to power.")
 
 h1("What the paper has to say openly")
-bullets("The prompts and checks of KGVS were improved on 20 training answers of RAGTruth. None of the 900 test answers was used.",
-        "306 of the 900 answers were already checked by RAG + NLI. That score was not opened. The number 900 was fixed before any test score was seen.",
+bullets("The prompts and checks of KGVS were improved on 20 training answers of RAGTruth. No test answer was used.",
+        "The plan first had 900 answers. It was cut to 396 on 23 December 2026 because of the request limits, before KGVS ran on any test answer. No answers are added after the scores are known.",
+        "When the plan was cut, two scores were already open: LettuceDetect on all 900 answers and the judge of test 6 on 88 answers. The scores of RAG + NLI were not open.",
+        "The score of LettuceDetect (76.7 F1 on 900 answers) was opened on 23 December 2026, before KGVS ran on the test answers. KGVS was already frozen and stays unchanged.",
+        "The score of the judge with gpt-oss-120b (test 6) was opened on the same day, at 88 of 90 answers and before KGVS ran with that model.",
+        "The score of KGVS was looked at once during test 1, at 53 of 396 answers. KGVS was not changed afterwards, and the sample stays at 396.",
+        "SelfCheckGPT normally asks the model that wrote the answer for the extra answers. Most of RAGTruth's models cannot be asked again, so Gemini writes them. In test 3 it is the same model.",
+        "SelfCheckGPT was first planned with our own code and 3 extra answers. It was replaced by the original package on 23 December 2026, before it ran on any test answer, and then put on hold.",
         "KGVS is stricter than the human labels in some cases: it flags details that the source does not state but people accepted.",
         "KGVS needs about six to seven requests per answer, the judge one. The cost belongs in the results table.",
         "In small runs KGVS and the judge were close. KGVS may not have the best F1, and the plan is useful in that case too: tests 2 to 4 show what the graph, the rules and the explanations add.",

@@ -14,6 +14,7 @@ p           F1 difference to KGVS on the same answers (paired randomization over
 --tune picks the sentence threshold of selfcheck and nli on training results, never on test.
 --open is needed for test results: open them once, after every method has finished. It also
 stops if a method lacks answers that another one has, unless --partial is given.
+--limit 22 scores only the planned sample of 396 answers, for files that hold more.
 """
 import argparse
 import json
@@ -167,6 +168,7 @@ def main():
     ap.add_argument("files", nargs="+")
     ap.add_argument("--tune", nargs="+", default=[], help="training results for the thresholds")
     ap.add_argument("--open", action="store_true", help="show test results")
+    ap.add_argument("--limit", type=int, help="only this RAGTruth sample, as in run_ragtruth.py")
     ap.add_argument("--partial", action="store_true", help="score only the answers all files share")
     ap.add_argument("--latex", help="also write the table to this file")
     args = ap.parse_args()
@@ -199,6 +201,13 @@ def main():
     split = splits.pop()
     if split == "test" and not args.open:
         raise SystemExit("These are test results. Open them once, when all methods are finished: add --open.")
+    if args.limit:
+        from run_ragtruth import HERE, load_ragtruth
+        wanted = {e["id"] for e in load_ragtruth(HERE / "data" / "ragtruth", split, args.limit)}
+        methods = {k: {i: r for i, r in m.items() if i in wanted} for k, m in methods.items()}
+        short = [f"{k} {len(m)}" for k, m in methods.items() if len(m) < len(wanted)]
+        if short and not args.partial:
+            raise SystemExit(f"Not opened, {len(wanted)} answers are planned: {', '.join(short)}.")
     if split == "test" and not args.partial and len({frozenset(m) for m in methods.values()}) > 1:
         raise SystemExit("Not opened, the methods have different answers: "
                          + ", ".join(f"{k} {len(m)}" for k, m in methods.items()) + ". Finish them first (or --partial).")

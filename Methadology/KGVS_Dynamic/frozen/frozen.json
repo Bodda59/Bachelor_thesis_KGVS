@@ -2,7 +2,7 @@
  "frozen_at": "2026-12-23T19:15",
  "model": "gemini:gemini-3.5-flash-lite",
  "temperature": 0,
- "test_sample": "--split test --limit 50 (900 answers, seed 0); the first 306 are --limit 17",
+ "test_sample": "--split test --limit 22 (396 answers, seed 0). Cut from 900 on 2026-12-23 because of request limits, before KGVS ran on the test set",
  "thresholds": "default 0.5 for selfcheck and nli, no tuning",
  "versions": {
   "kgvs": "5c2def02",

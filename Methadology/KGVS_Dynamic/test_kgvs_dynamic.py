@@ -12,6 +12,7 @@ import ablations
 import credit
 import daily
 import rating
+import selfcheck_original
 import trained_detector
 from score import (balanced_accuracy, best_threshold, false_alarm_rate, holm, interval, kappa, p_value, prf,
                    response_counts, span_counts)
@@ -587,6 +588,23 @@ class Daily(unittest.TestCase):
     def test_parts_write_different_files(self):
         files = [p["file"] for p in daily.PARTS]
         self.assertEqual(len(files), len(set(files)))
+
+
+class OriginalSelfCheck(unittest.TestCase):
+    def test_scores_keep_their_place_and_flag(self):
+        ex = {"answer": "A is B. C is D."}
+        got = selfcheck_original.check(ex, ["x"] * 20, lambda t: [(0, 7), (8, 15)], lambda s, p: [0.2, 0.9])
+        self.assertEqual(got["units"], [(0, 7, 0.2), (8, 15, 0.9)])
+        self.assertTrue(got["hallucinated"])
+        self.assertEqual([tuple(x) for x in got["spans"]], [(8, 15)])
+
+    def test_empty_answer(self):
+        self.assertFalse(selfcheck_original.check({"answer": ""}, [], lambda t: [], None)["hallucinated"])
+
+    def test_credit_samples_become_sentences(self):
+        texts = selfcheck_original.as_sentences(['{"score": 633, "attribute": "interest rate", "value": "10.1%"}', "?"],
+                                                {"source_id": "Q1"})
+        self.assertEqual(texts, ["The interest rate for credit score 633 is 10.1%.", "No value is given."])
 
 
 if __name__ == "__main__":
