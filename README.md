@@ -232,6 +232,8 @@ The repository includes qualitative labels for fabricated facts, rule violations
 │   │   └── Reports_EX/
 │   ├── llm_models.py                 # models from .env, shared by both systems
 │   ├── KGVS_Dynamic/                 # KGVS with a new context per example (RAGTruth)
+│   │   ├── daily.py                  # runs the tests day by day, shows progress
+│   │   └── docs/KGVS_Test_Plan.pdf   # the six tests, commands and schedule
 │   └── Tests/
 │       ├── Test_Parts/
 │       ├── Test_Before/

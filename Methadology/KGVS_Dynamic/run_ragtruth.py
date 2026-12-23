@@ -4,7 +4,7 @@
     python run_ragtruth.py --method kgvs --limit 1 --split train
     python score.py results/*.jsonl
 
-Methods: kgvs, kgvs-judge, kgvs-graph-only, kgvs-no-logic, judge, selfcheck, nli.
+Methods: kgvs, kgvs-judge, kgvs-graph-only, kgvs-no-logic, judge, selfcheck, nli, lettucedetect.
 kgvs-judge reuses the saved kgvs and judge results, so run those two first.
 --limit counts sources per task type (six answers each). The sources are a fixed random
 sample, so every method gets the same answers, and a larger limit adds to a smaller one.
@@ -24,20 +24,23 @@ from pathlib import Path
 
 import baselines
 import kgvs_dynamic as kgvs
+import trained_detector
 
 HERE = Path(__file__).resolve().parent
 sys.path.append(str(HERE.parent))
 from llm_models import api_keys, make_model, message_text, model_specs  # noqa: E402
 
 KGVS_OPTIONS = {"kgvs": {}, "kgvs-graph-only": {"use_text": False}, "kgvs-no-logic": {"use_logic": False}}
-# Requests per minute, a little under the free limits (Gemini's is 15). Change with --rpm.
-RPM = {"gemini": 12, "groq": 20, "openrouter": 12}
-METHODS = [*KGVS_OPTIONS, "kgvs-judge", "judge", "selfcheck", "nli"]
+# Requests per minute, a little under the free limits (Gemini's is 15). Groq also allows only 8,000
+# tokens per minute, which is about 3 requests here. Change with --rpm.
+RPM = {"gemini": 12, "groq": 3, "openrouter": 12}
+METHODS = [*KGVS_OPTIONS, "kgvs-judge", "judge", "selfcheck", "nli", "lettucedetect"]
 
 
 def prompt_version(method):
     """Changes when a prompt of the method changes, so old and new results are never mixed."""
     prompts = {"judge": [baselines.JUDGE_PROMPT], "nli": [baselines.SPLIT_VERSION],
+               "lettucedetect": [trained_detector.VERSION],
                "selfcheck": [baselines.SPLIT_VERSION, baselines.SAMPLE_PROMPT, baselines.SELFCHECK_PROMPT]}.get(
         method, [str(kgvs.PASSAGES), str(kgvs.RECHECK_PASSAGES), kgvs.CODE_VERSION, kgvs.GRAPH_PROMPT,
                  kgvs.EXTRACT_PROMPT, kgvs.COVERAGE_PROMPT, kgvs.RECHECK_PROMPT, kgvs.PROOF_PROMPT, kgvs.CANONICALIZE_PROMPT,
@@ -122,7 +125,8 @@ class Keys:
 
 
 def is_daily_limit(error):
-    return "429" in str(error) and "PerDay" in str(error)
+    """Gemini says PerDay, Groq "per day", OpenRouter "per-day"."""
+    return "429" in str(error) and bool(re.search(r"per[ -]?day", str(error), re.I))
 
 
 def make_llm(name, pace, temperature=0, keys=None):
@@ -161,6 +165,8 @@ def make_checker(method, llm, sampler, entailment, cache_dir, tag, saved=None):
         return lambda ex: baselines.judge(ex, llm)
     if method == "selfcheck":
         return lambda ex: baselines.selfcheck(ex, llm, baselines.sample_answers(ex, sampler, cache_dir, tag))
+    if method == "lettucedetect":
+        return lambda ex: trained_detector.trained(ex, entailment)
     return lambda ex: baselines.nli(ex, entailment)
 
 
@@ -212,71 +218,16 @@ def is_rate_limit(error):
     return "RateLimit" in text or "429" in text or "RESOURCE_EXHAUSTED" in text
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--method", default="kgvs", choices=METHODS)
-    ap.add_argument("--data", default=str(HERE / "data" / "ragtruth"))
-    ap.add_argument("--split", default="test", choices=["test", "train"])
-    ap.add_argument("--limit", type=int, help="sources per task type")
-    ap.add_argument("--model", help="a name from LLM_MODELS in .env, e.g. gemini (default: the first)")
-    ap.add_argument("--workers", type=int, default=3, help="sources processed at the same time")
-    ap.add_argument("--rpm", type=float, help="requests per minute (default depends on the model)")
-    ap.add_argument("--ids", help="only these answer ids, comma separated (for small checks)")
-    ap.add_argument("--dry-run", action="store_true", help="check everything without LLM calls")
-    ap.add_argument("--out", help="default: results/<split>_<model>_<method>.jsonl")
-    args = ap.parse_args()
-
-    examples = list(load_ragtruth(args.data, args.split, args.limit))
-    if args.method == "nli":
-        name, model_id = "local", baselines.NLI_MODEL
-    else:
-        specs = model_specs()
-        name = args.model or next(iter(specs))
-        if name not in specs:
-            ap.error(f"--model must be one of: {', '.join(specs)}")
-        model_id = ":".join(specs[name])
-    if args.ids:
-        wanted = set(args.ids.split(","))
-        examples = [e for e in examples if e["id"] in wanted]
-        if len(examples) != len(wanted):
-            ap.error("some --ids are not in this split and --limit")
-    if args.dry_run:
-        return dry_run(examples, args.method, model_id)
-
-    if args.split == "test" and changed_since_freeze():
-        raise SystemExit(f"Not started: changed since the freeze: {', '.join(changed_since_freeze())}. "
-                         "Restore the copy in frozen/ before running the test set.")
-
-    safe_name = re.sub(r"\W+", "-", name)
-    out = Path(args.out or HERE / "results" / f"{args.split}_{safe_name}_{args.method}.jsonl")
+def process(examples, check, out, config, workers=3):
+    """Run check on every example that is not saved yet and append the results. Returns what is done."""
+    out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    config = {"method": args.method, "model": model_id, "split": args.split,
-              "prompts": prompt_version(args.method)}
     done = set()
     if out.exists():
         for row in read_jsonl(out):
             if row["config"] != config:
                 raise SystemExit(f"{out} was made with {row['config']}. Use another --out.")
             done.add(row["id"])
-
-    llm = sampler = entailment = None
-    if args.method == "nli":
-        entailment, args.workers = baselines.load_nli(), 1
-    else:
-        pace = Pace(args.rpm or RPM[name.split(":")[0]])
-        keys = Keys(api_keys(model_specs()[name][0]))
-        llm = make_llm(name, pace, keys=keys)
-        if args.method == "selfcheck":
-            sampler = make_llm(name, pace, temperature=1, keys=keys)
-    saved = {}
-    if args.method == "kgvs-judge":
-        # Build on finished kgvs and judge results, so all three are compared on the same outputs.
-        for m in ("kgvs", "judge"):
-            path = out.with_name(f"{args.split}_{safe_name}_{m}.jsonl")
-            saved[m] = {r["id"]: r for r in (read_jsonl(path) if path.exists() else [])
-                        if r["config"] == {**config, "method": m, "prompts": prompt_version(m)}}
-        print(", ".join(f"{len(rows)} saved {m} results" for m, rows in saved.items()))
-    check = make_checker(args.method, llm, sampler, entailment, HERE / "cache", model_id, saved)
 
     # One worker handles all answers of a source, so its graph or samples are made only once.
     by_source = defaultdict(list)
@@ -304,13 +255,77 @@ def main():
                 f.write(json.dumps({**row, "config": config, **result}, ensure_ascii=False) + "\n")
                 f.flush()
 
-    with open(out, "a", encoding="utf-8") as f, ThreadPoolExecutor(args.workers) as pool:
+    with open(out, "a", encoding="utf-8") as f, ThreadPoolExecutor(workers) as pool:
         for job in as_completed([pool.submit(check_source, g) for g in by_source.values()]):
             job.result()
     total = len(done & {e["id"] for e in examples}) + count["saved"]
-    print(f"{args.method}: {total} of {len(examples)} answers done, {count['failed']} failed -> {out}")
+    print(f"{config["method"]}: {total} of {len(examples)} answers done, {count['failed']} failed -> {out}")
     if stop.is_set():
         print("Stopped at the rate limit. Run the same command again later to continue.")
+    return total
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--method", default="kgvs", choices=METHODS)
+    ap.add_argument("--data", default=str(HERE / "data" / "ragtruth"))
+    ap.add_argument("--split", default="test", choices=["test", "train"])
+    ap.add_argument("--limit", type=int, help="sources per task type")
+    ap.add_argument("--model", help="a name from LLM_MODELS in .env, e.g. gemini (default: the first)")
+    ap.add_argument("--workers", type=int, default=3, help="sources processed at the same time")
+    ap.add_argument("--rpm", type=float, help="requests per minute (default depends on the model)")
+    ap.add_argument("--ids", help="only these answer ids, comma separated (for small checks)")
+    ap.add_argument("--dry-run", action="store_true", help="check everything without LLM calls")
+    ap.add_argument("--out", help="default: results/<split>_<model>_<method>.jsonl")
+    args = ap.parse_args()
+
+    examples = list(load_ragtruth(args.data, args.split, args.limit))
+    if args.method in ("nli", "lettucedetect"):
+        name, model_id = "local", baselines.NLI_MODEL if args.method == "nli" else trained_detector.MODEL
+    else:
+        specs = model_specs()
+        name = args.model or next(iter(specs))
+        if name not in specs:
+            ap.error(f"--model must be one of: {', '.join(specs)}")
+        model_id = ":".join(specs[name])
+    if args.ids:
+        wanted = set(args.ids.split(","))
+        examples = [e for e in examples if e["id"] in wanted]
+        if len(examples) != len(wanted):
+            ap.error("some --ids are not in this split and --limit")
+    if args.dry_run:
+        return dry_run(examples, args.method, model_id)
+
+    if args.split == "test" and changed_since_freeze():
+        raise SystemExit(f"Not started: changed since the freeze: {', '.join(changed_since_freeze())}. "
+                         "Restore the copy in frozen/ before running the test set.")
+
+    safe_name = re.sub(r"\W+", "-", name)
+    out = Path(args.out or HERE / "results" / f"{args.split}_{safe_name}_{args.method}.jsonl")
+    config = {"method": args.method, "model": model_id, "split": args.split,
+              "prompts": prompt_version(args.method)}
+    llm = sampler = entailment = None
+    if args.method == "nli":
+        entailment, args.workers = baselines.load_nli(), 1
+    elif args.method == "lettucedetect":
+        entailment, args.workers = trained_detector.load_detector(), 1
+    else:
+        pace = Pace(args.rpm or RPM[name.split(":")[0]])
+        keys = Keys(api_keys(model_specs()[name][0]))
+        llm = make_llm(name, pace, keys=keys)
+        if args.method == "selfcheck":
+            sampler = make_llm(name, pace, temperature=1, keys=keys)
+    saved = {}
+    if args.method == "kgvs-judge":
+        # Build on finished kgvs and judge results, so all three are compared on the same outputs.
+        for m in ("kgvs", "judge"):
+            path = out.with_name(f"{args.split}_{safe_name}_{m}.jsonl")
+            saved[m] = {r["id"]: r for r in (read_jsonl(path) if path.exists() else [])
+                        if r["config"] == {**config, "method": m, "prompts": prompt_version(m)}}
+        print(", ".join(f"{len(rows)} saved {m} results" for m, rows in saved.items()))
+    check = make_checker(args.method, llm, sampler, entailment, HERE / "cache", model_id, saved)
+
+    process(examples, check, out, config, args.workers)
 
 
 if __name__ == "__main__":

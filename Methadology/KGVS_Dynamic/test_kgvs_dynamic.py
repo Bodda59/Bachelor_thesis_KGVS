@@ -8,7 +8,13 @@ from pathlib import Path
 import baselines as b
 import kgvs_dynamic as k
 from run_ragtruth import Pace, is_rate_limit, load_ragtruth
-from score import best_threshold, interval, p_value, prf, response_counts, span_counts
+import ablations
+import credit
+import daily
+import rating
+import trained_detector
+from score import (balanced_accuracy, best_threshold, false_alarm_rate, holm, interval, kappa, p_value, prf,
+                   response_counts, span_counts)
 
 
 class FakeLLM:
@@ -463,6 +469,124 @@ class Tests(unittest.TestCase):
     def test_rate_limit_is_recognised(self):
         self.assertTrue(is_rate_limit(RuntimeError("Error code: 429")))
         self.assertFalse(is_rate_limit(ValueError("no JSON array")))
+
+
+class ScoreExtras(unittest.TestCase):
+    def test_rates_and_corrections(self):
+        rows = [{"gold": [1], "hallucinated": True}, {"gold": [1], "hallucinated": False},
+                {"gold": [], "hallucinated": True}, {"gold": [], "hallucinated": False}]
+        self.assertEqual(false_alarm_rate(rows), 0.5)
+        self.assertEqual(balanced_accuracy([{**r, "hallucinated": True} for r in rows]), 0.5)
+        self.assertEqual(holm({"a": 0.01, "b": 0.04, "c": 0.03}), {"a": 0.03, "c": 0.06, "b": 0.06})
+        self.assertAlmostEqual(kappa(["y", "y", "n", "n"], ["y", "n", "n", "n"]), 0.5)
+        self.assertEqual(kappa(["y", "n"], ["y", "n"]), 1)
+        self.assertIsNone(kappa(["y"], ["y"]))
+
+
+class Ablations(unittest.TestCase):
+    ROW = {"hallucinated": True, "spans": [], "logical_inconsistencies": [], "triples": [
+        {"start": 0, "end": 4, "verdict": "CONTRADICTED", "model_verdict": "CORRECT", "first_verdict": "CORRECT",
+         "checked_by": "value check", "evidence_found": True}]}
+
+    def test_a_removed_check_gives_back_the_model_verdict(self):
+        got = {n: ablations.without(self.ROW, *v)["hallucinated"] for n, v in ablations.VARIANTS.items()}
+        self.assertEqual(got, {"no logic check": True, "no value check": False, "no evidence check": True,
+                               "no code checks": False, "first check only": False})
+
+    def test_logic_only_flag(self):
+        row = {**self.ROW, "triples": [], "logical_inconsistencies": [{"a": 1}]}
+        self.assertFalse(ablations.without(row, *ablations.VARIANTS["no logic check"])["hallucinated"])
+        self.assertTrue(ablations.without(row, *ablations.VARIANTS["no value check"])["hallucinated"])
+
+
+class Credit(unittest.TestCase):
+    T = credit.read_table()
+
+    def right(self, *a):
+        return credit.right_value(self.T, *a)
+
+    def test_table(self):
+        self.assertEqual(sorted(self.T), list(range(300, 851, 5)))
+        self.assertTrue(all(len(row) == 10 for row in self.T.values()))
+        self.assertEqual((self.T[395]["approval odds"], self.T[395]["down payment"]), ("13", "22.1"))
+
+    def test_labels(self):
+        for args in ((630, "interest rate", "10.17%"), (633, "interest rate", "10.146%"), (633, "interest rate", "10.2%"),
+                     (619, "risk tier", "Subprime"), (658, "loan term", "36\u201348 months"), (900, "approval odds", "not available"),
+                     (658, "loan term", "48 to 60 months"), (400, "collateral type", "none"),
+                     (333, "collateral type", "real estate"), (347, "lender pool", "Specialty Finance Companies")):
+            self.assertTrue(self.right(*args), args)
+        for args in ((630, "interest rate", "10.2%"), (633, "interest rate", "10.3%"), (619, "risk tier", "near prime"),
+                     (900, "approval odds", "99%"), (658, "loan term", "60 months"), (400, "collateral type", "vehicle"),
+                     (318, "approval odds", "150%"), (630, "approval odds", "about right")):
+            self.assertFalse(self.right(*args), args)
+
+    def test_every_question_has_scores_and_attributes(self):
+        qs = credit.questions()
+        self.assertEqual(len(qs), 100)
+        self.assertTrue(all(q["scores"] and q["attributes"] for q in qs))
+
+    def test_answer_text_and_marks(self):
+        q = {"scores": [633, 900], "attributes": ["interest rate", "loan term"]}
+        reply = """```json
+{"score": 633, "attribute": "interest rate", "value": "12%"}
+{"score": 633, "attribute": "loan term", "value": "36 to 48"}
+{"score": 900, "attribute": "interest_rate", "value": "not available"}
+{"score": 640, "attribute": "interest rate", "value": "1%"}
+```"""
+        text, gold = credit.write_answer(self.T, credit.read_claims(reply, q))
+        self.assertEqual(text, "The interest rate for credit score 633 is 12%. The loan term for credit score 633 is "
+                               "36 to 48 months. The interest rate for credit score 900 is not available.")
+        self.assertEqual([text[g["start"]:g["end"]] for g in gold], ["The interest rate for credit score 633 is 12%."])
+
+    def test_a_declined_value_is_no_claim(self):
+        self.assertEqual(credit.write_answer(self.T, [(633, "interest rate", "not available")]), ("", []))
+
+    def test_partial_source_is_a_smaller_one(self):
+        for q in credit.questions():
+            full, part = (credit.prompt(self.T, q, c) for c in ("full", "partial"))
+            self.assertLess(part.count("\nCredit score "), full.count("\nCredit score "), q["id"])
+
+    def rule(self, s, p, o, claim=None):
+        return credit.broken_rule({"subject": s, "predicate": p, "object": o, "quote": "", "claim": claim or f"{s} | {p} | {o}"})
+
+    def test_rules(self):
+        self.assertTrue(self.rule("credit score 900", "INTEREST_RATE", "4%"))
+        self.assertTrue(self.rule("credit score 318", "APPROVAL_ODDS", "150%"))
+        self.assertTrue(self.rule("credit score 303", "LOAN_TERM", "120 months"))
+        self.assertTrue(self.rule("credit score 619", "RISK_TIER", "near prime"))
+        self.assertIsNone(self.rule("credit score 900", "INTEREST_RATE", "not available"))
+        self.assertIsNone(self.rule("credit score 633", "INTEREST_RATE", "12%"))  # wrong, but no rule knows it
+        self.assertIsNone(self.rule("credit score 658", "LOAN_TERM", "36 to 48 months"))
+
+    def test_rules_never_reject_a_right_answer(self):
+        for s, row in self.T.items():
+            for a, v in row.items():
+                self.assertIsNone(self.rule(f"credit score {s}", a.replace(" ", "_").upper(), credit.show(a, v)), (s, a, v))
+
+
+class Rating(unittest.TestCase):
+    def test_sample_is_balanced_and_one_per_answer(self):
+        t = lambda v: {"verdict": v}
+        rows = [{"id": str(i), "triples": [t("CORRECT"), t("CONTRADICTED"), t("RULE_VIOLATION")]} for i in range(30)]
+        picked = rating.pick_facts(rows, 20)
+        self.assertEqual(len({r["id"] for r, _ in picked}), 20)
+        self.assertEqual(sum(r["triples"][i]["verdict"] == "CORRECT" for r, i in picked), 10)
+
+    def test_page_cannot_be_broken_by_text(self):
+        self.assertNotIn("</script><b>", rating.page("t", "n", [{"id": "1", "html": "</script><b>"}], rating.QUESTIONS))
+        self.assertEqual(rating.marked("a<b c", [(0, 3), (1, 3)]), "<mark>a&lt;b</mark> c")
+
+
+class TrainedDetector(unittest.TestCase):
+    def test_marked_words_are_joined(self):
+        self.assertEqual(trained_detector.join([(0, 3), (4, 7), (10, 12), (12, 12)], "The cat sat on it"), [(0, 7), (10, 12)])
+
+
+class Daily(unittest.TestCase):
+    def test_parts_write_different_files(self):
+        files = [p["file"] for p in daily.PARTS]
+        self.assertEqual(len(files), len(set(files)))
 
 
 if __name__ == "__main__":
