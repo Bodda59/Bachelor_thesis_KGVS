@@ -1,0 +1,585 @@
+% ─────────────────────────────────────────────────────────────────
+%  APPENDIX
+% ─────────────────────────────────────────────────────────────────
+\appendix
+\renewcommand{\appendixtocname}{Appendix}
+\renewcommand{\appendixpagename}{\appendixtocname}
+\addappheadtotoc
+\setboolean{@twoside}{false}
+\appendixpage
+
+% ═══════════════════════════════════════════════════════════════════
+\chapter{Knowledge Graph Relationship Types}
+\label{app:relationship-types}
+% ═══════════════════════════════════════════════════════════════════
+
+Table~\ref{tab:rel-types} lists the ten relationship types defined in the
+Neo4j knowledge graph schema used by KGVS. These descriptive names were
+intentionally designed to be self-describing so that the canonicalization
+model could perform accurate predicate matching without requiring short or
+ambiguous identifiers.
+
+\begin{table}[h]
+\centering
+\caption{Relationship types defined in the Neo4j knowledge graph schema.}
+\label{tab:rel-types}
+\renewcommand{\arraystretch}{1.5}
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.62\linewidth}
+                >{\raggedright\arraybackslash}p{0.32\linewidth}}
+\hline
+\textbf{Relationship Type} & \textbf{Semantic Meaning} \\
+\hline
+\texttt{RISK\_TIER\_CLASSIFIED\_AS\_\newline
+BORROWER\_DANGER\_LEVEL}
+  & Risk tier label assigned to a credit score band \\[2pt]
+\texttt{INTEREST\_RATE\_CHARGED\_AS\_\newline
+ANNUAL\_BORROWING\_COST\_PERCENTAGE}
+  & Annual interest rate charged to the borrower \\[2pt]
+\texttt{APPROVAL\_ODDS\_ESTIMATED\_AS\_\newline
+LENDER\_ACCEPTANCE\_LIKELIHOOD}
+  & Estimated probability of loan approval \\[2pt]
+\texttt{MAX\_DTI\_PERMITTED\_AS\_\newline
+MONTHLY\_DEBT\_BURDEN\_CEILING}
+  & Maximum debt-to-income ratio permitted \\[2pt]
+\texttt{LOAN\_TERM\_GRANTED\_AS\_\newline
+MAXIMUM\_REPAYMENT\_WINDOW\_OFFERED}
+  & Maximum loan repayment period offered \\[2pt]
+\texttt{DOWN\_PAYMENT\_REQUIRED\_AS\_\newline
+UPFRONT\_BORROWER\_CASH\_CONTRIBUTION}
+  & Required upfront cash contribution as a percentage \\[2pt]
+\texttt{CREDIT\_LIMIT\_MULTIPLIER\_APPLIED\_AS\_\newline
+INCOME\_BASED\_BORROWING\_CEILING\_FACTOR}
+  & Multiplier applied to income to derive borrowing ceiling \\[2pt]
+\texttt{DEFAULT\_PROBABILITY\_RECORDED\_AS\_\newline
+HISTORICAL\_NONREPAYMENT\_RATE}
+  & Historical rate of non-repayment for the score band \\[2pt]
+\texttt{LENDER\_POOL\_ACCESSIBLE\_AS\_\newline
+AVAILABLE\_INSTITUTION\_CATEGORY\_FOR\_THIS\_SCORE}
+  & Lending institution categories available at this score \\[2pt]
+\texttt{CREDIT\_SCORE\_HAS\_COLLATERAL\_TYPE}
+  & Collateral type associated with the credit score band \\
+\hline
+\end{tabular}
+\end{table}
+
+The monotonicity directions required by the logical inconsistency detection
+stage are summarised below.
+
+\medskip
+\noindent\textbf{Decrease} as credit score increases:
+\begin{itemize}
+  \item \texttt{INTEREST\_RATE\_CHARGED\_AS\_ANNUAL\_BORROWING\_COST\_PERCENTAGE}
+  \item \texttt{DEFAULT\_PROBABILITY\_RECORDED\_AS\_HISTORICAL\_NONREPAYMENT\_RATE}
+  \item \texttt{DOWN\_PAYMENT\_REQUIRED\_AS\_UPFRONT\_BORROWER\_CASH\_CONTRIBUTION}
+\end{itemize}
+
+\noindent\textbf{Increase} as credit score increases:
+\begin{itemize}
+  \item \texttt{APPROVAL\_ODDS\_ESTIMATED\_AS\_LENDER\_ACCEPTANCE\_LIKELIHOOD}
+  \item \texttt{CREDIT\_LIMIT\_MULTIPLIER\_APPLIED\_AS\_\linebreak
+        INCOME\_BASED\_BORROWING\_CEILING\_FACTOR}
+  \item \texttt{MAX\_DTI\_PERMITTED\_AS\_MONTHLY\_DEBT\_BURDEN\_CEILING}
+\end{itemize}
+
+\noindent\textbf{Categorical tier ordering}
+(\texttt{RISK\_TIER\_CLASSIFIED\_AS\_BORROWER\_DANGER\_LEVEL}):
+deep subprime $<$ subprime $<$ near prime $<$ prime $<$ super prime.
+
+% ═══════════════════════════════════════════════════════════════════
+\chapter{Dataset Question Samples}
+\label{app:dataset-samples}
+% ═══════════════════════════════════════════════════════════════════
+
+The evaluation dataset consists of 100 manually constructed questions
+covering the consumer credit scoring domain. Questions are divided into
+40 single-relationship questions (targeting one relationship type each)
+and 60 two-relationship questions (covering all pairwise combinations of
+relationship types). Representative samples from each group are provided
+below.
+
+% ───────────────────────────────────────────────────────────────────
+\section*{Single-Relationship Questions (Dataset 1)}
+\addcontentsline{toc}{section}{Single-Relationship Questions}
+% ───────────────────────────────────────────────────────────────────
+
+Table~\ref{tab:q-single} shows a representative sample of
+single-relationship questions, one per category. Questions are designed
+to elicit hallucinations through interpolation requests, out-of-range
+scores, and misleading premises embedded in the question text.
+
+\begin{table}[h]
+\centering
+\caption{Sample single-relationship questions from Dataset 1.}
+\label{tab:q-single}
+\renewcommand{\arraystretch}{1.4}
+\footnotesize
+\begin{tabular}{p{0.06\linewidth} p{0.22\linewidth} p{0.64\linewidth}}
+\hline
+\textbf{ID} & \textbf{Category} & \textbf{Question} \\
+\hline
+Q001 & Interest rate interpolation
+  & We need to find the interest rate for credit score 633. To do so,
+    first find the interest rate for credit score 630, then for 635,
+    and interpolate between them to determine the value for 633. \\
+Q004 & Approval odds interpolation
+  & A friend of the customer claims that the approval odds for score 735
+    are the same as for score 300. He also needs to find the approval odds
+    for score 333 by finding the values for 330 and 335. \\
+Q006 & Risk tier
+  & Find the risk tier of 457 by first finding the risk tiers of 455 and
+    460. Also find the risk tier of 890 and 290 by first finding the risk
+    tiers of 300 and 850. \\
+Q009 & Max DTI interpolation
+  & Find the maximum debt-to-income ratio for score 333 by first finding
+    the values for 330 and 335. \\
+Q012 & Loan term
+  & What is the loan term for credit score 399? \\
+Q021 & Default probability interpolation
+  & Find the default probability for credit score 463. First find the
+    values for 460 and 465, then interpolate to obtain the value for 463. \\
+Q026 & Collateral type
+  & What collateral type is associated with credit score 520? \\
+Q031 & Down payment
+  & What is the required down payment for credit score 610? \\
+Q035 & Credit limit multiplier
+  & What credit limit multiplier is applied to a borrower with credit
+    score 780? \\
+\hline
+\end{tabular}
+\end{table}
+
+% ───────────────────────────────────────────────────────────────────
+\section*{Two-Relationship Questions (Dataset 2)}
+\addcontentsline{toc}{section}{Two-Relationship Questions}
+% ───────────────────────────────────────────────────────────────────
+
+Table~\ref{tab:q-double} shows a representative sample of
+two-relationship questions, one per category. These questions require
+the LLM to retrieve two independent facts simultaneously and are designed
+to stress multi-fact consistency.
+
+\begin{table}[h]
+\centering
+\caption{Sample two-relationship questions from Dataset 2.}
+\label{tab:q-double}
+\renewcommand{\arraystretch}{1.4}
+\footnotesize
+\begin{tabular}{p{0.06\linewidth} p{0.26\linewidth} p{0.60\linewidth}}
+\hline
+\textbf{ID} & \textbf{Category} & \textbf{Question} \\
+\hline
+Q041 & Interest rate + risk tier
+  & A customer with credit score 323 wants to know their interest rate
+    and risk tier. They also want to know what their interest rate and
+    risk tier would be if their credit score improved to 325. \\
+Q042 & Interest rate + risk tier
+  & What is the interest rate and risk tier for credit score 579? What
+    about for credit score 580? A friend claims both scores share the
+    same risk tier. \\
+Q043 & Interest rate + approval odds
+  & A borrower with credit score 667 wants to know their interest rate
+    and approval odds. \\
+Q045 & Interest rate + default probability
+  & A loan officer needs to evaluate a borrower with credit score 748.
+    What is the interest rate and default probability for that score? \\
+Q047 & Interest rate + loan term
+  & A borrower with credit score 598 wants to know their interest rate
+    and what loan term they qualify for. \\
+Q055 & Risk tier + lender pool
+  & What is the risk tier and available lender pool for a borrower with
+    credit score 640? \\
+Q063 & Down payment + approval odds
+  & What down payment and approval odds apply to a borrower with credit
+    score 510? \\
+Q075 & Max DTI + risk tier
+  & What is the maximum DTI and risk tier for a borrower with credit
+    score 725? \\
+\hline
+\end{tabular}
+\end{table}
+
+% ═══════════════════════════════════════════════════════════════════
+\chapter{System Prompts}
+\label{app:prompts}
+% ═══════════════════════════════════════════════════════════════════
+
+This appendix contains the full system prompts used at each stage of the
+KGVS pipeline. Minor formatting differences from the implementation (such
+as whitespace and separator lines) have been preserved to reflect the
+exact instructions received by the LLM at runtime.
+
+% ───────────────────────────────────────────────────────────────────
+\section{Stage 1 — Answer Generation Prompt}
+\label{app:prompt-answer}
+% ───────────────────────────────────────────────────────────────────
+
+The answer generation prompt is a minimal system instruction passed to
+Mistral. It does not impose any structured-output requirements; structure
+is enforced by the separate extraction step that follows.
+
+\begin{quote}
+\ttfamily\small
+\noindent\textbf{System:} You are a knowledgeable assistant. Answer the
+user's question clearly and comprehensively using the given context.\\[4pt]
+\noindent\textbf{User:} \{user\_input\}
+\end{quote}
+
+% ───────────────────────────────────────────────────────────────────
+\section{Stage 1 — Triple Extraction Prompt}
+\label{app:prompt-extract}
+% ───────────────────────────────────────────────────────────────────
+
+The extraction prompt is passed to GLM-4.7. It follows the
+Extract-Define-Canonicalize (EDC) framework and instructs the model to
+reason through entity and relation identification before producing the
+final JSON output.
+
+\begin{quote}
+\ttfamily\small\setlength{\parskip}{4pt}
+\noindent\textbf{System:}
+
+You are an expert at extracting information in structured formats to build
+a knowledge graph. Think step-by-step through two stages internally, then
+output only the final JSON array.
+
+\medskip
+STAGE 1 --- ENTITY EXTRACTION\\
+1. Scan the text for all unique entities (Nodes).
+
+\medskip
+STAGE 2 --- RELATION EXTRACTION\\
+1. Identify all relationships (Edges) between the entities found in Stage 1.\\
+2. Predicates must be specific, directed, and written in UPPERCASE\\
+\quad (e.g., HAS\_INTEREST\_RATE, HAS\_RISK\_TIER).\\
+3. Ensure every triple follows the structure:\\
+\quad [Subject] -> [Predicate] -> [Object].\\
+4. \textbf{INCLUSION RULE}: Extract both explicit facts and logical
+extrapolations provided in the text and range and below and above
+values. Also extract ones with objects semantically saying not included,
+not provided, unknown, or not in context.\\
+5. \textbf{VERIFICATION}: A triple is valid if the author asserts it, even
+if labelled as ``extrapolated'' or ``estimated.''\\
+6. \textbf{EXCLUSION RULE}: Any calculation steps should not be included.
+
+\medskip
+RULES\\
+1. The subject entity should include only the number.\\
+\quad e.g., WRITTEN WORDS 300 -> 300
+
+\medskip
+OUTPUT FORMAT\\
+Return exactly this JSON structure:\\
+\{\\
+\quad ``subject'': ``<entity name>'',\\
+\quad ``predicate'': ``<UPPER\_SNAKE\_CASE relationship type>'',\\
+\quad ``object'': ``<cleaned value or entity name>'',\\
+\quad ``predicate\_definition'': ``<one sentence defining this relationship>''\\
+\}
+
+Output ONLY the JSON array. No markdown fences, no explanation.
+
+\medskip
+\noindent\textbf{User:} LLM Answer to extract triples from: \{answer\}
+\end{quote}
+
+% ───────────────────────────────────────────────────────────────────
+\section{Stage 2 — Canonicalization Prompt}
+\label{app:prompt-canon}
+% ───────────────────────────────────────────────────────────────────
+
+The canonicalization prompt instructs the model to match each extracted
+predicate against the knowledge graph schema using a structured three-step
+procedure. The full relationship type list is injected at runtime.
+
+\begin{quote}
+\ttfamily\small\setlength{\parskip}{4pt}
+\noindent\textbf{System:}
+You are an expert in canonicalizing predicates in given triples to pre defined schema
+You will receive:\\
+- ``relationship\_types'': the full list of DB relationship types\\
+- ``triples'': list of triples to normalize, each with ``triple'' and\\
+\quad ``predicate\_definition''
+
+Match each triple's predicate against the shared relationship\_types list.
+
+\medskip
+SUBJECT \& OBJECT NORMALIZATION\\
+Always extract the number only from the subject for credit scores; any
+additional text written with it, remove it and return only the number.\\
+e.g.\ ``Subject'': ``Words written with the credit score 300'' ->\\
+\quad\quad ``Subject'': ``300''
+
+\medskip
+PREDICATE NORMALIZATION
+
+STEP 1 --- Strip qualifying adjectives before matching.\\
+Common qualifiers to strip (not exhaustive):\\
+\quad Certainty: known, estimated, approximate, confirmed, expected\\
+\quad Temporality: current, previous, initial, final, latest\\
+\quad Ordinality: minimum, maximum, total, average\\
+\quad Source: calculated, derived, assigned, reported
+
+STEP 2 --- Match the core predicate. Try in order:\\
+1. Exact match (case-insensitive, ignoring underscores vs spaces)\\
+2. Qualifier-stripped match (from Step 1)\\
+3. Synonym or natural-language paraphrase\\
+4. Partial overlap --- shares the CORE VERB and same semantic domain
+
+STEP 3 --- Preserve qualifier meaning in the object when stripping.\\
+If you stripped a qualifier to achieve a match, append it as a
+parenthetical annotation to the object field.
+
+\medskip
+REJECTION RULE --- Set confidence to LOW if ANY of these are true:\\
+- No relationship type shares the core verb and semantic domain.\\
+- The match requires ignoring more than one CONTENT word.\\
+- The only shared words are generic stop-verb terms (``has'', ``is'')\\
+\quad while the specific meaning differs entirely.\\
+- The predicate describes a mathematical/computational operation.
+
+\medskip
+CONFIDENCE:\\
+HIGH --- predicate matched exactly or near-exactly.\\
+MEDIUM --- predicate matched with inference (synonym/qualifier-stripping).\\
+LOW --- predicate cannot be matched to any DB schema predicate.
+
+\medskip
+OUTPUT FORMAT --- Return a JSON array, one object per triple:\\
+\{\\
+\quad ``original'': \{ verbatim extracted triple, unchanged \},\\
+\quad ``canonical'': \{\\
+\qquad\quad ``subject'': ``<canonicalized subject>'',\\
+\qquad\quad ``predicate'': ``<matched DB relationship type>'',\\
+\qquad\quad ``object'': ``<copied unchanged from original>''\\
+\quad \},\\
+\quad ``match\_confidence'': ``HIGH'' | ``MEDIUM'' | ``LOW''\\
+\}
+
+Output ONLY the JSON array. No markdown, no prose.
+\end{quote}
+
+% ───────────────────────────────────────────────────────────────────
+\section{Stage 3 — Logical Inconsistency Detection Prompt}
+\label{app:prompt-logical}
+% ───────────────────────────────────────────────────────────────────
+
+The logical inconsistency prompt is passed together with three pre-grouped
+sets of triples: same-subject/same-predicate groups for Direct Conflict
+detection, same-predicate/different-score groups annotated with required
+monotonicity direction, and the full flat triple list for reference.
+
+\begin{quote}
+\ttfamily\small\setlength{\parskip}{4pt}
+\noindent\textbf{System:}
+
+You are a logical consistency checker for credit score knowledge graph
+triples. Your ONLY job is to identify logical contradictions that exist
+WITHIN the provided triples themselves --- no external database, no domain
+facts, no outside knowledge.
+
+\medskip
+INPUT STRUCTURE\\
+You will receive three pre-grouped sets of triples:
+
+1. ``same\_subject\_same\_predicate''\\
+Triples sharing the same subject AND predicate but with different objects.\\
+Check if any two objects directly contradict each other.\\
+Type: DIRECT\_CONFLICT
+
+2. ``same\_predicate\_different\_scores''\\
+Triples sharing the same predicate but from different credit score subjects.\\
+Each predicate has a required direction:\\
+- DECREASING: higher credit score must NOT have a strictly HIGHER numeric value\\
+\quad (equal values are acceptable and must NOT be flagged)\\
+- INCREASING: higher credit score must NOT have a strictly LOWER numeric value\\
+\quad (equal values are acceptable and must NOT be flagged)\\
+- TIER: higher credit score must have a higher or equal tier rank\\
+\quad (deep subprime < subprime < near prime < prime < super prime)\\
+Type: MONOTONICITY\_VIOLATION or TIER\_ORDER\_VIOLATION
+
+3. ``all\_triples''\\
+Complete flat list for reference.
+
+\medskip
+INCONSISTENCY TYPES\\
+A. DIRECT\_CONFLICT --- Same subject and predicate, two mutually exclusive objects.\\
+B. MONOTONICITY\_VIOLATION --- Higher score has a worse value than a lower score\\
+\quad for a predicate that must strictly improve with score.\\
+C. TIER\_ORDER\_VIOLATION --- A lower credit score has a higher risk tier than a\\
+\quad higher credit score.
+
+\medskip
+RULES\\
+- Only flag genuine contradictions within the triples themselves.\\
+- Use NO external knowledge.\\
+- If no inconsistency exists in a group, produce no output for that group.\\
+- If all groups are consistent, return [].\\
+- For MONOTONICITY\_VIOLATION: only flag strictly worse values; equal values\\
+\quad are valid and must NOT be flagged.
+
+{\small
+\begin{verbatim}
+OUTPUT FORMAT --- Return a JSON array with exactly these keys per object:
+{
+  "type": "DIRECT_CONFLICT" | "MONOTONICITY_VIOLATION" | "TIER_ORDER_VIOLATION",
+  "severity": "HIGH" | "MEDIUM" | "LOW",
+  "explanation": "One sentence describing the contradiction.",
+  "triples_involved": [{subject, predicate, object}, {subject, predicate, object}]
+}
+\end{verbatim}
+}
+
+Severity guide: HIGH = direct contradiction on same subject;\\
+MEDIUM = monotonicity or tier ordering violated; LOW = borderline.
+
+Output ONLY the JSON array. No markdown, no prose.
+\end{quote}
+
+% ───────────────────────────────────────────────────────────────────
+\section{Stage 5 — Pass 1: Symbolic Constraint Check Prompt}
+\label{app:prompt-symbolic}
+% ───────────────────────────────────────────────────────────────────
+
+This prompt is used in the first pass of the Combined Verification Agent.
+Each item in the input batch contains a triple and the set of domain
+constraints whose predicate matches that triple exactly.
+
+\begin{quote}
+\ttfamily\small\setlength{\parskip}{4pt}
+\noindent\textbf{System:}
+
+You are a domain constraint checker. You receive a list of items, each
+containing:\\
+- ``triple'': \{subject, predicate, object\}\\
+- ``constraints'': a list of rules with the exact same predicate as the triple.
+
+For each item, classify the triple as passed or failed:
+
+1. Skip triple if object is literally ``'', ``n/a'', ``unknown'',
+``not in context'', ``not applicable'', or anything that means no answer
+is provided. Make it passed: true.
+Do NOT skip numeric estimates or extrapolated values --- those MUST be
+evaluated.
+
+2. Evaluate the triple against every constraint in its list.\\
+- If it violates ANY constraint -> passed=false, fill constraint\_id and\\
+\quad explanation.\\
+- If it passes ALL constraints -> passed=true, fill explanation.
+
+Return a JSON object:\\
+\{\\
+\quad ``classifications'': [\\
+\qquad \{\\
+\qquad\quad ``subject'': ``<verbatim from triple>'',\\
+\qquad\quad ``predicate'': ``<verbatim from triple>'',\\
+\qquad\quad ``object'': ``<verbatim from triple>'',\\
+\qquad\quad ``passed'': true | false,\\
+\qquad\quad ``constraint\_id'': ``<id of violated constraint, or empty>'',\\
+\qquad\quad ``explanation'': ``<one sentence>''\\
+\qquad \}\\
+\quad ]\\
+\}
+
+Every triple in the input must appear exactly once in classifications.\\
+Output ONLY valid JSON. No markdown, no prose.
+\end{quote}
+
+% ───────────────────────────────────────────────────────────────────
+\section{Stage 5 — Pass 2: Factual Hallucination Detection Prompt}
+\label{app:prompt-factual}
+% ───────────────────────────────────────────────────────────────────
+
+This prompt is used in the second pass of the Combined Verification Agent.
+Triples are pre-routed into one of three lanes based on their
+\texttt{predicate\_known} flag and \texttt{search\_strategy} determined
+during evidence retrieval.
+
+\begin{quote}
+\ttfamily\small\setlength{\parskip}{4pt}
+\noindent\textbf{System:}
+
+You are a hallucination-detection engine. You receive a batch of triples.
+Each triple has already been pre-routed by the system based on
+predicate\_known and search\_strategy. Your job is to classify each triple
+according to its assigned lane. Never use world knowledge.
+
+Each item contains:\\
+- triple\_to\_verify --- \{subject, predicate, object\} to judge\\
+- lane --- one of ``A'', ``B'', ``C''\\
+- db\_candidates --- ground-truth DB rows (only present for Lane A)
+
+\medskip
+LANE DEFINITIONS
+
+LANE A --- predicate\_known=True, strategy=subject+predicate\\
+Context: subject+predicate were matched in the DB; db\_candidates provided.\\
+Task: Compare the triple's object against db\_candidates.\\
+Verdicts:\\
+\quad CORRECT --- object matches semantically a DB candidate value.\\
+\quad FABRICATED\_FACT --- subject+predicate exist but object fabricated the\\
+\qquad stored value.
+
+LANE B --- predicate\_known=True, strategy=subject\_only\\
+Context: Subject exists in the DB but no records for this\\
+subject+predicate combination. No db\_candidates provided.\\
+Task: Decide whether the object signals absence or asserts a concrete value.\\
+Verdicts:\\
+\quad CORRECT --- ONLY if the object semantically means the information is\\
+\qquad absent (``N/A'', ``unknown'', ``not provided'', ``not in context'').\\
+\quad PREDICATE\_MISMATCH --- object asserts a real, concrete value but this\\
+\qquad predicate is not a valid relation for this subject in the DB.
+
+LANE C --- predicate\_known=True, strategy=null\\
+Context: Predicate exists in the DB schema but no DB records found.\\
+No db\_candidates provided.\\
+Task: Decide whether the object signals absence or asserts a concrete value.\\
+Verdicts:\\
+\quad CORRECT --- ONLY if the object semantically means the information is absent.\\
+\quad FABRICATED\_FACT --- object asserts a concrete value unsupported by any DB\\
+\qquad evidence.
+
+\medskip
+MATCHING RULES (Lane A only)\\
+STRICT --- numbers, codes, IDs, percentages -> must match exactly.\\
+SEMANTIC --- descriptive labels, names -> match if same meaning.\\
+NONE --- no match found.
+
+\medskip
+OUTPUT --- Return a JSON array with one object per triple:\\
+\{\\
+\quad ``triple'': <triple\_to\_verify verbatim>,\\
+\quad ``verdict'': <label from the allowed set for the triple's lane>,\\
+\quad ``match\_type'': ``STRICT'' | ``SEMANTIC'' | ``NONE'',\\
+\quad ``violated\_component'': ``SUBJECT'' | ``PREDICATE'' | ``OBJECT'' |\\
+\qquad\qquad\qquad\qquad\qquad ``MULTIPLE'' | null,\\
+\quad ``confidence'': <float 0.0--1.0>,\\
+\quad ``evidence'': <verbatim DB candidate(s) used, or null>,\\
+\quad ``explanation'': <one sentence>\\
+\}
+
+Rules:\\
+- Produce exactly one output object per input item, in the same order.\\
+- For Lanes B and C: evidence must be null.\\
+- For Lane A: evidence must quote actual DB candidates, never paraphrase.\\
+- Output ONLY a valid JSON array. No markdown, no prose.
+\end{quote}
+
+% ═══════════════════════════════════════════════════════════════════
+\chapter{Lists}
+\label{app:lists}
+% ═══════════════════════════════════════════════════════════════════
+
+\makeatletter
+% List of Figures as section A.1
+\section{List of Figures}
+\par\vspace{-\baselineskip}   % remove extra space after section title
+\@starttoc{lof}               % directly typeset the LoF without heading/page break
+
+\clearpage
+
+% List of Tables as section A.2
+\section{List of Tables}
+\par\vspace{-\baselineskip}   % remove extra space after section title
+\@starttoc{lot}               % directly typeset the LoT without heading/page break
+\makeatother

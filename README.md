@@ -211,9 +211,27 @@ The repository includes qualitative labels for fabricated facts, rule violations
 │   │   ├── Mistral_Answer.json
 │   │   └── System_Detect.json
 │   ├── LLM_Hallucination_Detection_Via_Knowledge_Augmentation/
-│   │   ├── Detect_Hallucination.ipynb
+│   │   ├── kgvs/                     # the system, one file per stage
+│   │   │   ├── config.py             # keys, Neo4j connection, models
+│   │   │   ├── prompts.py            # all prompts
+│   │   │   ├── extraction.py         # stage 1: answer and triples
+│   │   │   ├── canonicalization.py   # stage 2
+│   │   │   ├── logic.py              # stage 3
+│   │   │   ├── evidence.py           # stage 4: Neo4j lookup
+│   │   │   ├── verification.py       # stage 5
+│   │   │   ├── report.py             # stage 6: PDF report
+│   │   │   ├── pipeline.py           # runs all stages
+│   │   │   ├── state.py
+│   │   │   └── utils.py
+│   │   ├── data/credit_score_context.txt
+│   │   ├── notebooks/
+│   │   │   ├── 01_run_one_question.ipynb
+│   │   │   └── 02_stage_by_stage.ipynb
+│   │   ├── Detect_Hallucination.ipynb  # original single notebook
 │   │   ├── Archeticture.png
 │   │   └── Reports_EX/
+│   ├── llm_models.py                 # models from .env, shared by both systems
+│   ├── KGVS_Dynamic/                 # KGVS with a new context per example (RAGTruth)
 │   └── Tests/
 │       ├── Test_Parts/
 │       ├── Test_Before/
@@ -225,7 +243,10 @@ The repository includes qualitative labels for fabricated facts, rule violations
 
 ## Key Files
 
-- [Detect_Hallucination.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/Detect_Hallucination.ipynb) — complete implementation of the KGVS pipeline
+- [kgvs/](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/kgvs) — implementation of the KGVS pipeline, one file per stage
+- [01_run_one_question.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/notebooks/01_run_one_question.ipynb) — run the full pipeline on one question
+- [02_stage_by_stage.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/notebooks/02_stage_by_stage.ipynb) — run and inspect each stage
+- [Detect_Hallucination.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/Detect_Hallucination.ipynb) — the original single notebook
 - [SpecializedLoan.md](Methadology/Evaluation/SpecializedLoan.md) — credit-domain context and constraints
 - [Questions_Dataset_First.json](Methadology/Evaluation/Questions_Dataset_First.json) — 40 single-task and interpolation questions
 - [Questios_Dataset_Second.json](Methadology/Evaluation/Questios_Dataset_Second.json) — 60 combined reasoning questions
@@ -257,24 +278,32 @@ NEO4J_URI=neo4j://127.0.0.1:7687
 NEO4J_USER=neo4j
 NEO4J_PASSWORD=your_password
 
-OPENAI_API_KEY=your_openai_key
+LLM_MODELS=groq:openai/gpt-oss-120b,gemini:gemini-3.5-flash-lite,openrouter:nvidia/nemotron-3.5-lightning:free
+GROQ_API_KEY=your_groq_key
 GEMINI_API_KEY=your_gemini_key
+OPENROUTER_API_KEY=your_openrouter_key
 ```
 
-The notebook may also use Ollama for local model backends. Configure the Ollama host and model names in the notebook's model initialization cells.
+Both systems use only the models in `LLM_MODELS`, and each listed model needs its key. Order matters:
+
+- **First model:** extraction, canonicalization, constraint check and verification. The RAGTruth runner uses it for every step.
+- **Second model:** logic check, fallback for the constraint check, and the default answering model.
+
+The results in the thesis were produced with GPT-4.1, GLM-4.7, Llama 3.3 70B and Mistral Large, so new runs are not directly comparable with them.
+
+`Methadology/llm_models.py` connects to the models.
 
 ### 4. Open and run the notebook
 
 ```bash
-jupyter notebook Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/Detect_Hallucination.ipynb
+jupyter notebook Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/notebooks/01_run_one_question.ipynb
 ```
 
 Run the cells in order. The pipeline expects:
 
 1. A running Neo4j database
 2. API credentials for configured hosted models
-3. A local Ollama service if local models are enabled
-4. The knowledge graph and its relationship constraints
+3. The knowledge graph and its relationship constraints
 
 ## Limitations
 

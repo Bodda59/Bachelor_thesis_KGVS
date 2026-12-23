@@ -1,0 +1,403 @@
+\chapter{Background and Related Works}\label{chap:background}
+This chapter explains the foundations needed to understand the approach used in
+this thesis: a knowledge-grounded verification layer that detects hallucinations
+in LLM outputs by checking them against explicit symbolic knowledge. We commence
+with Section \ref{sec:hallucinations}, where we define hallucinations in LLMs,
+discuss their types and causes, and review the benchmarks used to evaluate
+detection approaches. Subsequently, in Section \ref{sec:rag}, we explore
+Retrieval-Augmented Generation (RAG) as a knowledge augmentation architecture,
+which motivates our approach where we will replace retrieval with symbolic
+constraint checking, and we introduce knowledge graphs as the structured
+knowledge representation that will serve as the backbone of our proposed
+approach. Following this, Section \ref{sec:control} examines how we can control
+LLM outputs, particularly in black-box settings where control typically occurs
+after generation, as it has several connections to black-box hallucination
+detection. We include white-box approaches in this section primarily to compare
+the different methodologies and understand how they differ. In Section
+\ref{sec:detection}, we finally discuss papers that present approaches for
+detecting hallucinations in black-box LLMs, covering both zero-resource and
+external knowledge-based methods.
+ 
+\section{Understanding Hallucinations in LLMs}\label{sec:hallucinations}
+ This section covers the foundational concepts of LLM hallucinations, 
+including their definition, types, causes, and the benchmarks used to 
+evaluate detection approaches.
+\subsection{Hallucinations Definition in LLM}
+In the current time, while we are in an era of rapid evolution in LLMs that
+generate fluent responses across various tasks, there is a critical problem that
+may have a significant impact on certain crucial fields where the information
+provided in the responses of different LLMs must be factual. Alongside the
+evolution of LLMs and their fluent responses, LLMs remain prone to
+hallucinations. LLM hallucination refers to the phenomenon where an LLM produces
+responses that are unfaithful or nonsensical relative to the source content
+\cite{ji2023survey, huang2025survey}. Furthermore, hallucinations have become
+increasingly difficult to detect, as LLMs produce fluent responses, which may
+lead to harmful consequences.
+ 
+\subsection{LLM Hallucinations Types and Categories}
+First, there are two traditional types of hallucinations: intrinsic and extrinsic \cite{ji2023survey}. Intrinsic hallucination means that the generated output contradicts the source content — for example, when summarizing a text and contradicting a date mentioned in the original content. Extrinsic hallucination means that the generated output cannot be verified against the source content or an external knowledge base. Second, in more recent papers, there is a further categorization of LLM hallucination types into factuality hallucinations and faithfulness hallucinations, each of which is further subdivided \cite{huang2025survey}. For factuality hallucinations, there are two types: the first is factual contradiction, where the LLM generates output that contradicts facts grounded in reality, and the second is factual fabrication, which refers to generated output that cannot be verified against any known source. As for faithfulness hallucinations, they are categorized into three types. The first is instruction inconsistency, where the LLM output deviates from the user's given directions. The second is context inconsistency, where the LLM output is unfaithful to the contextual information provided by the user. The third is logical inconsistency, where the LLM exhibits internal logical contradictions within its own output.
+ 
+\subsection{Causes of LLM Hallucinations from Training Data}
+In this section, we explore the root cause of hallucinations in LLMs from data \cite{huang2025survey, ji2023survey}.
+ 
+The data used for training LLMs comprises two primary categories: (1) pre-training data, through which LLMs acquire most of their general knowledge and factual information, and (2) alignment data, which teaches LLMs to align with human preferences \cite{huang2025survey}.
+ 
+\paragraph{Misinformation and Biases}
+Fake news and unfounded data have spread widely across the internet, comprising a significant portion of LLM training data and consequently causing hallucinations. Additionally, certain biases related to hallucination have been observed, particularly those associated with gender and nationality \cite{huang2025survey}.
+ 
+\paragraph{Knowledge Boundaries}
+Although LLMs are equipped with extensive factual knowledge, they inherently possess knowledge boundaries. The long-tail boundary arises from the non-uniform distribution of training data, which causes LLMs to demonstrate varying levels of proficiency across different domains. The up-to-date problem occurs because once an LLM is trained, its knowledge becomes outdated, and factual information that changes over time may lead to hallucinations \cite{huang2025survey}.
+ 
+\paragraph{Copyright-Sensitive Knowledge}
+Since LLMs rely on publicly available data, limitations arise in domains that contain inaccessible or restricted data, which causes hallucinations in those specific domains \cite{huang2025survey}.
+ 
+\paragraph{Inferior Alignment}
+LLMs struggle to acquire new knowledge during Supervised Fine-Tuning (SFT), and a correlation has been identified between the knowledge acquired during SFT and the occurrence of hallucinations \cite{huang2025survey}.
+ 
+\subsection{Hallucination Detection Benchmarks}
+Previous benchmarks were focused on models with specific tasks and were not 
+general purpose. The benchmarks were evaluating smaller and task-specific models 
+which produce errors which are different from new era LLMs, since benchmarks used 
+were on smaller task-specific models which is not compatible with today's LLMs 
+and cannot be used to evaluate how well detection methods used on today's powerful 
+LLMs; these benchmarks must be changed \cite{huang2025survey}.
+
+A set of benchmarks has since been introduced to evaluate how well hallucination 
+detection methods work, in this part we discuss some of the modern datasets to evaluate hallucination detection approaches.
+
+\paragraph{HaluEval:}
+A large-scale benchmark introduced by \cite{li2023halueval} which is a large
+collection of 35,000 generated and human-annotated samples to evaluate LLMs'
+ability to recognize hallucinations. The benchmark covers 30,000 samples across
+multiple tasks including question answering, knowledge-grounded dialogue, and
+text summarization, providing a comprehensive evaluation framework for
+hallucination detection across different LLM applications, along with 5,000
+samples of general user queries with ChatGPT responses.
+
+\paragraph{FELM:}
+A benchmark introduced by \cite{chen2023felm} for evaluating factuality
+evaluation methods themselves, rather than directly evaluating LLMs. It contains
+2,000+ responses from various LLMs across different domains, each annotated with
+fine-grained factuality labels, enabling systematic assessment of how well
+different evaluation metrics and detectors perform at identifying factual errors.
+
+\paragraph{SelfCheckGPT-Wikibio:}
+The WikiBio GPT-3 dataset introduced by \cite{manakul2023selfcheck} offers a
+sentence-level dataset created by GPT-3 on individuals from the WikiBio dataset,
+with manual annotation of factuality. WikiBio is a dataset where each input is
+the first paragraph of Wikipedia articles of specific concepts. They sampled 238
+of the top 20 percent of longest articles.
+ 
+
+ 
+\paragraph{BAMBOO:}
+A benchmark proposed by \cite{dong2023bamboo} which is a multi-task long-context
+benchmark used to evaluate long-text tasks including hallucination detection.
+BAMBOO consists of 10 different datasets from 5 different long-text understanding
+tasks: question answering, hallucination detection, text sorting, language
+modeling, and code completion.
+ 
+\paragraph{ScreenEval:}
+A benchmark introduced by \cite{lattimer2023fast} for evaluating factual
+inconsistencies in long dialogues. This dataset comprises 52 dialogues averaging
+6,000 tokens per dialogue. The dataset uses TV scripts and summaries pulled from
+the SummScreen dataset; they also generate summaries using Longformer and GPT-4
+on 52 scripts from the SummScreen test set.
+ 
+
+ 
+\paragraph{PHD:}
+A passage-level hallucination detection benchmark introduced by \cite{yang2023phd}
+containing 300 samples generated by ChatGPT on Wikipedia articles, with human
+annotations at both sentence and passage levels. The paper also introduces a
+reverse validation method that reconstructs questions from generated passages and
+verifies consistency, specifically designed to address the omission problem in
+traditional consistency-based detection.
+ 
+\paragraph{LSum:}
+A benchmark introduced by \cite{feng2023improving} for evaluating hallucination
+in text summarization tasks. The paper proposes an adversarial approach that
+decouples comprehension and embellishment abilities of LLMs, demonstrating that
+factual consistency can be improved by separating what the model understands from
+what it generates, with applications for both detection and mitigation of
+hallucinations in summarization.
+ 
+\section{Knowledge Augmentation Approaches}\label{sec:rag}
+
+Large language models store factual knowledge implicitly in their parameters, which makes it difficult to update, verify, or constrain that knowledge after training. Knowledge augmentation addresses this limitation by providing explicit, external knowledge during generation or verification. This section reviews two complementary paradigms: retrieval-based augmentation using unstructured text (Retrieval-Augmented Generation) and structured knowledge repositories in the form of knowledge graphs. Both approaches inform the design of KGVS, which replaces traditional retrieval with symbolic constraint checking against a knowledge graph.
+
+\subsection{Retrieval-Augmented Generation}
+Pre-trained language models have been shown to learn a substantial amount of
+in-depth knowledge from data, and they are capable of doing so without accessing
+any external memory. However, such models cannot expand or revise their knowledge
+after training, which may lead to hallucinations \cite{lewis2020retrieval}. This thesis draws 
+on the same motivation as RAG — grounding LLM outputs in external knowledge — 
+but replaces retrieval with symbolic constraint checking against a structured 
+knowledge representation.
+ 
+\subsubsection{Components}
+RAG consists of two core components: the Retriever and the Generator
+\cite{lewis2020retrieval}.
+ 
+\begin{itemize}
+    \item \textbf{Retriever:} Responsible for returning the top-$k$ documents
+    based on a truncated distribution over the input sequence $X$.
+    \item \textbf{Generator:} Utilizes the retrieved documents as additional
+    context to generate the target sequence $Y$.
+\end{itemize}
+ 
+\subsubsection{Models}
+\begin{itemize}
+    \item \textbf{RAG Sequence Model:} The RAG sequence model uses the same set
+    of retrieved documents to generate the entire target sequence
+    \cite{lewis2020retrieval}.
+    \item \textbf{RAG Token Model:} The RAG token model uses different retrieved
+    documents for each individual target token, allowing for more fine-grained
+    document selection during generation \cite{lewis2020retrieval}.
+\end{itemize}
+ 
+\subsection{Knowledge Graphs as Structured Knowledge Repositories}\label{sec:kg}
+
+While RAG retrieves unstructured text passages, knowledge graphs offer a structured alternative where facts are explicitly represented as triples. This structure enables deterministic querying, logical inference, and direct triple-to-triple comparison — features that are particularly valuable for hallucination detection. The following subsections define the representational framework of knowledge graphs and review how they have been integrated with large language models.
+
+\subsubsection{Definition and Representational Framework}
+Knowledge graphs represent information as entities (nodes) and relations (edges), 
+forming a structured repository of facts. Facts are 
+stored as triples of the form $\langle$\textit{subject}, \textit{predicate}, 
+\textit{object}$\rangle$, such as $\langle$\textit{Paris}, 
+\textit{capitalOf}, \textit{France}$\rangle$, which allows structured 
+reasoning over the stored knowledge. 
+
+To illustrate, consider the sentence "Paris is the capital of France." This would be stored as the triple (Paris, capitalOf, France). If an LLM generates the response "Paris is the capital of Germany," a verification system can query the knowledge graph for (Paris, capitalOf, ?). The graph returns "France," which contradicts the generated "Germany," signaling a hallucination. This query-based mechanism is how knowledge graphs enable fact-level verification.
+
+
+In the context of hallucination detection, 
+knowledge graphs are used as a way of storing rules or facts that will be 
+verified or assigned a score \cite{sawczyn2025factselfcheck, kale2025lie, 
+fang2024gca}.
+ 
+\subsubsection{Integration with Large Language Models}
+
+Recent works integrate knowledge graphs with LLMs to improve factual accuracy and
+detect hallucinations. The integration typically follows two patterns. The first
+pattern constructs graphs from LLM responses and uses them for structural
+consistency checking. For instance, \cite{fang2024gca} constructs graphs from
+responses and uses graph neural networks to model contextual dependencies between
+triples, enabling detection of logical inconsistencies across multiple facts. The
+second pattern uses knowledge graphs as an external reference to verify extracted
+facts. \cite{sawczyn2025factselfcheck} and \cite{kale2025lie} leverage knowledge
+graphs for fine-grained fact-level consistency checking by comparing triples
+extracted from LLM outputs against triples stored in the graph.
+ 
+ 
+\section{Controlling and Constraining LLM Output}\label{sec:control}
+Enforcing domain rules and logical constraints on LLM output is a major concern in modern research, as it makes LLMs more reliable. While this thesis focuses on detecting hallucinations after generation, examining methods that prevent hallucinations through controlled generation provides valuable context. Both control and detection share a common goal: ensuring LLM outputs align with expected facts or rules. Additionally, some detection approaches borrow techniques from constrained decoding, particularly in how they interact with external knowledge sources. There are several approaches for controlling LLM output: ones that are used with white-box LLMs and ones that are used with black-box LLMs, where access to their logits is unavailable. In this section we discuss each one of them, with emphasis on black-box methods as they are most relevant to the detection approaches surveyed in Section \ref{sec:detection}.
+ 
+\subsection{White-Box Approaches: Leveraging Logit Access}
+The techniques used to control LLM output share the same goal: enforcing
+$p(x|a)$, where $x$ is the output sequence and $a$ is the constraint that needs
+to be satisfied.
+ 
+There are papers that distill a TPM (Tractable Probabilistic Model), most
+commonly an HMM (Hidden Markov Model), then combine the HMM with the LLM's
+output probability distribution and search ahead to determine whether the given
+constraint will be enforced. One such paper, GeLaTo, trains an HMM via maximum
+likelihood estimation on samples drawn from LLM output, and at generation time
+combines the HMM probability with the LLM output \cite{zhang2023tractable}.
+Another paper, Ctrl-G, generalizes GeLaTo by distilling an HMM, constructing a
+DFA, and then conditioning the HMM on the DFA \cite{lu2023adaptable}. Yet
+another paper distills an HMM and combines it with an efficiently trained
+classifier that guides the computation of the Expected Attribute Probability,
+which in turn steers generation \cite{wang2022trace}.
+ 
+Another approach is presented in the paper FUDGE, which shares the same goal of
+modeling $p(x|a)$, but instead of using a TPM, it trains a binary predictor on
+whether constraint $a$ will be satisfied based on an incomplete sequence prefix
+\cite{yang2021fudge}. It multiplies the probability distributions of the
+predictor and the LLM output, then selects the token with the highest weight.
+
+These white-box methods share a common pattern: they all require access to the LLM's internal logits and involve training auxiliary models (HMMs or binary predictors) to guide generation. While they are effective, their reliance on logit access limits their work with black-box LLMs.
+ 
+\subsection{Black-Box Control: Neurosymbolic Approaches for Constrained Generation}
+In the previous section, constraints were applied by leveraging access to the
+LLM's probability distribution. However, when using black-box LLMs such as
+ChatGPT or Claude, access to the model's internal logits is unavailable, so
+alternative approaches are needed to enforce rules or logical constraints on the
+output of such black-box LLMs.
+ 
+One such technique is presented in the paper SketchGCD, which proposes an approach for constrained decoding on LLM output that requires no further training \cite{lu2024sketchgcd}. It uses a lightweight open-source model to refine the output of a heavyweight black-box LLM to satisfy specific constraints. This approach is divided into two components: a sketcher and a constrained decoder. For the constraints to be applied, it restricts entities and relations to the Wikidata knowledge graph and enforces a structural format that the output must follow.
+
+Another technique that integrates LLMs with symbolic solvers to improve logical problem-solving is LOGIC-LM \cite{pan2023logiclm}, which takes a problem $P$ and a goal $G$ and feeds them into a multi-stage process to derive the answer. First, it prompts an LLM to translate $P$ and $G$ into task-specific symbolic representations, using four different symbolic formulations: logic programming, first-order logic, constraint satisfaction problems, and analytical reasoning. After converting $P$ and $G$ into symbolic representations, they are passed to a symbolic solver to obtain answer $A$ by enforcing logical rules. The approach also includes a self-refinement module: if the solver returns a logical or syntactic error, the LLM revises the formulation and repeats the process iteratively.
+
+A third approach used to control the generated content at the token level of black-box LLMs introduces ScoPE (Score-based Progressive Editor), proposed by \cite{yu2024controlled}. This method employs an editor module that edits blocks of size $b$ tokens from the text generated by a black-box LLM, evaluating how well a target attribute is incorporated into the text. ScoPE follows an iterative process of progressively editing the output text to align it with the target domain, using score functions based on fine-tuned masked language models and task-specific discriminators. The editor operates without access to model parameters or logits, making it compatible with commercial LLM APIs, and is trained to maximize the disparity in target domain scores between input and edited text while preserving fluency through techniques such as teacher forcing and selective token-position training \cite{yu2024controlled}.
+
+A further example worth noting is the correction component of GraphEval \cite{sansford2024grapheval} GraphCorrect. which demonstrates that post-hoc repair can follow directly from detection output; both the detection and correction contributions of this paper are discussed together in Section \ref{sec:detection}.
+
+These black-box control methods demonstrate that logical and factual constraints can be enforced on LLM outputs without internal logit access. Notably, approaches like Logic-LM integrate symbolic solvers for logical verification, while SketchGCD relies on knowledge graphs (Wikidata) as the source of constraints—the same type of structured knowledge that this thesis uses for detection. Additionally, ScoPE shows that score-based editing with domain-specific MLMs offers another viable path for enforcing constraints, such as topic or sentiment control, without external knowledge resources. GraphCorrect adds a further dimension by demonstrating a post-hoc correction mechanism that first detects hallucinations and then repairs them using structured context, effectively bridging the gap between detection and correction. The key difference across these methods is one of timing and mechanism: control methods intervene during generation to prevent hallucinations (whether through sketching, symbolic solving, or progressive editing), while methods like GraphCorrect operate after generation to identify and fix them. This distinction aside, the underlying goal of ensuring LLM outputs align with expected facts or rules is common to all, making constrained decoding a relevant adjacent field to the hallucination detection approaches discussed next.
+ 
+\section{Black-Box LLM Hallucination Detection}\label{sec:detection}
+As mentioned previously, hallucinations are a major concern in the LLM field,
+so detecting them is a crucial area of research in which several approaches have
+been proposed, each employing different techniques. The hallucination detection
+approaches for black-box LLMs are divided into two parts: zero-resource and
+external knowledge hallucination detection.
+ 
+\subsection{Zero-Resource Knowledge Hallucination Detection}
+This section covers four different types of zero-resource approaches: 1) SelfCheck zero-resource hallucination detection, 2) fine-grained cross-model evaluation, 3) graph-based context-aware hallucination detection and 4) knowledge graphs for hallucination self-detection. These methods share a common strength: they require no external knowledge base, making them broadly applicable across domains. However, they also share a fundamental limitation that motivates the external knowledge-based approaches discussed in Section \ref{sec:external}.
+
+\textbf{SelfCheckGPT:} One approach is presented in the paper SelfCheckGPT, which requires no external
+knowledge and uses the LLM to self-check its output, operating effectively with
+black-box LLMs \cite{manakul2023selfcheck}. This is achieved by obtaining a
+response $R$ from the LLM given a prompt, then sampling additional responses,
+which are subsequently used with different methods (BERTScore, NLI, n-grams,
+etc.) to measure the consistency between the original response and the samples,
+and then assigning a hallucination score.
+ 
+\textbf{FINCH-ZK:} Another approach is presented in the paper FINCH-ZK (FINe-grained Cross-model
+consistency for Hallucination detection and mitigation with Zero Knowledge)
+\cite{karatopak2024finch}. It requires no external knowledge base to detect
+hallucinations and uses an LLM to judge the outputs. First, a cross-model sample
+generation step is performed, in which variants of the prompt are generated and
+a set of sampler LLMs ($M$) are used to produce samples. Once these samples are
+collected, a judge LLM performs fine-grained evaluation. The response is
+segmented into blocks, and then a judge LLM ($J$) is used to evaluate each block
+against each sample, after which hallucination scores are computed.
+ 
+\textbf{Graph-based Context-Aware (GCA):}The third approach is Graph-based Context-Aware (GCA) zero-resource hallucination detection, which focuses on long text generation with black-box models
+\cite{fang2024gca}. The paper begins by extracting knowledge triples from the
+response by providing the LLM with the response and prompting it to extract the
+triples. Next, it asks the LLM to verify each triple against the original
+response, and if there is ambiguity in equivalence, it asks the LLM to adjust.
+Then they construct a graph for the original response and each sampled response,
+using a Relational Graph Convolutional Network (RGCN) which passes information
+through nodes, so that when the model checks a triple, it remembers information
+from other triples and can detect logical errors. After that, they perform
+graph-based consistency comparison where they compare triples from the original
+response with triples from sampled responses. If alignment is found, they add 1
+to the consistency score, and if there is contradiction between triples, they
+subtract 1 from the consistency score. Finally, they perform reverse verification
+through triple reconstruction, where they check if the LLM can correctly
+reconstruct the head entity, relation, and tail entity of each triple using three
+different tasks, and combine these scores with the consistency score to make the
+final hallucination judgment.
+ 
+\textbf{Knowledge Graph Self-Detection:}The fourth approach involves using knowledge graphs for self
+detection of hallucinations. One method is presented in the paper FactSelfCheck, which
+operates at the fact level rather than the sentence level
+\cite{sawczyn2025factselfcheck}. It follows a similar procedure to SelfCheckGPT
+by first generating a response and multiple samples. However, instead of
+comparing sentences, it constructs knowledge graphs by extracting entities and
+relations from the response using LLM prompts, does the same with the samples,
+and then checks the consistency of the extracted facts to assign hallucination
+scores. Similarly, another approach is presented in the paper Lie to Me, which
+enhances both single-sample and multi-sample self-detection techniques using
+knowledge graphs \cite{kale2025lie}. After obtaining a response, it prompts the
+LLM to construct a knowledge graph, and then uses either self-questioning or
+self-confidence approaches for single-sample detection, or integrates knowledge
+graphs into SelfCheckGPT for multi-sample detection, to assign hallucination
+scores at the fact level.
+
+While these zero-resource approaches offer practical advantages, they share a critical limitation: they cannot verify claims that fall outside the LLM's parametric knowledge. If a model confidently generates a false fact and also repeats it in sampled responses, consistency-based methods may incorrectly label it as factual. This limitation necessitates approaches that consult external knowledge sources, which are discussed next.
+ 
+ 
+\subsection{External Knowledge-Based Hallucination Detection}\label{sec:external}
+While zero-resource approaches offer practical advantages, they cannot verify
+claims that fall outside their parametric knowledge, which is where external
+knowledge-based methods are needed.
+ 
+\textbf{FactScore:}One approach is proposed in the paper FActScore, which evaluates generation
+based on atomic facts \cite{min2023factscore}. This approach uses both human
+annotation and automated annotation to evaluate atomic facts. For the human
+annotation, they sampled 183 entities from Wikipedia, fed prompts to LLMs, and
+then human annotators broke the generation into atomic facts and labeled them as
+supported, not-supported, or irrelevant based on the knowledge source of
+Wikipedia. However, this approach is expensive, so they introduced automated
+annotation where an LLM subject generates text and an LLM evaluator assigns fact
+scores. The estimator breaks the generation into atomic facts and assigns scores
+against the knowledge source.
+ 
+\textbf{REFCHECKER:}Another approach is REFCHECKER, which uses claim-triplets instead of
+sentence-level evaluation, as one sentence may contain several facts
+\cite{hu2024knowledge}. This approach consists of two parts: the extractor and
+the checker. The extractor extracts triples from the response using models like
+GPT-4, Mixtral, or a fine-tuned Mistral model trained on 10k responses with
+Mixtral as a teacher. The checker then compares these triples against a reference
+to determine if they are entailed, contradicted, or neutral.
+
+\textbf{GraphEval and GraphCorrect:} There is an approach that uses a knowledge 
+graph and the external knowledge from a given context to match triples 
+\cite{sansford2024grapheval}. GraphEval focuses on closed-domain hallucination 
+detection, where it first constructs a knowledge graph from the given LLM output, 
+then iterates through the triples and identifies whether they are factually 
+consistent with the given context or not. It uses an NLI model in the second 
+stage of checking triples against the context. The same paper \cite{sansford2024grapheval} 
+also introduces GraphCorrect, a correction component that builds on GraphEval's 
+detection output. GraphCorrect proceeds in two stages. In the first stage, 
+hallucinated triples are provided to the LLM along with the structured context, 
+prompting it to correct the hallucination and output a newly generated triple. 
+In the second stage, the original triple and its corrected counterpart are taken 
+together with the initial LLM output, and the information from the original triple 
+is replaced with the corrected version in the initial LLM output.
+
+\textbf{FacTool:} A fourth method for detecting factual errors in LLM outputs is introduced in this paper \cite{chern2023factool}. It works through five stages, starting with claim extraction via an LLM. From there, FacTool generates queries for each claim to pull in evidence from external tools — search engines, code interpreters, calculators, or academic search — depending on the task at hand. Each claim is then given a binary factuality label based on how relevant the gathered evidence is, with the LLM also offering reasoning, flagging errors, and suggesting corrections for any hallucinated claims.
+
+
+FacTool brings an extra layer to external knowledge-based hallucination detection by combining web search with task-specific tools, though it still depends on verifying against unstructured text. The approaches discussed above all point to the same takeaway: consulting external knowledge is genuinely useful for detecting hallucinations. That said, two of these methods share a notable limitation — they check claims against unstructured text (Wikipedia), which requires natural language understanding to make the comparison work. GraphEval, despite its use of knowledge graphs, runs into a similar issue: it relies on an NLI model to check triples against unstructured contextual text rather than a structured symbolic knowledge base, meaning the ambiguity of natural language interpretation is still present. This thesis takes a different path by using a structured knowledge graph as the reference point, which makes direct triple-to-triple matching possible and sidesteps the interpretive uncertainty that comes with natural language. This distinction is at the heart of the proposed approach laid out in the next chapter.
+
+
+\section{Research Gaps and Motivation}\label{sec:gaps}
+Taken together, the surveyed approaches expose three limitations that motivate 
+the design of KGVS, and that KGVS directly addresses:
+\begin{description}
+    \item[L1 — Dependence on LLM sampling.]
+        Zero-resource approaches such as SelfCheckGPT~\cite{manakul2023selfcheck} 
+        ,FINCH-ZK~\cite{karatopak2024finch}, FactSelfCheck~\cite{sawczyn2025factselfcheck} 
+        and Graph-based Context-Aware (GCA) \cite{fang2024gca}
+        detect hallucinations by 
+        checking consistency across multiple LLM samples. If the model 
+        hallucinates the same fact repeatedly, the system fails to flag it. 
+        KGVS eliminates this dependency entirely: triples are verified 
+        directly against domain rules stored in a structured knowledge graph, 
+        not against other LLM-generated samples.
+
+    \item[L2 — Verification against unstructured text.] Approaches that use 
+        external knowledge compare LLM outputs against unstructured reference 
+        text, requiring natural language understanding to bridge the semantic 
+        gap between the generated output and the reference~\cite{min2023factscore, 
+        chern2023factool}. Approaches that use structured knowledge do not 
+        fully escape this problem: GraphEval~\cite{sansford2024grapheval} 
+        constructs a knowledge graph but still compares extracted triples 
+        against unstructured contextual text, meaning the ambiguity of natural 
+        language interpretation is reintroduced even when the knowledge source 
+        is structured. The design that covers this is detailed in Chapter~\ref{chap:Methodology}, 
+        specifically in the evidence retrieval and factual inconsistency 
+        detection stages.
+
+    \item[L3 — Absence of logical inconsistency detection and fine-grained 
+    categorisation.]
+        No surveyed approach explicitly targets logical inconsistency as a separate category, such as contradictions between triples generated in the 
+        same response, monotonicity violations, or tier ordering violations. 
+        Furthermore, no surveyed approach categorises detected hallucinations 
+        into diagnostically distinct types. KGVS addresses both shortcomings 
+        simultaneously: it introduces a dedicated logical inconsistency 
+        detection stage covering Direct Conflict, Monotonicity Violation, 
+        and Tier Order Violation, and it provides a structured taxonomy of 
+        factual inconsistency subtypes --- Rule Violation, Predicate 
+        Mismatch, and Fabricated Fact --- enabling fine-grained diagnostic 
+        feedback on the nature of each detected error. This design is 
+        formally defined and evaluated in Chapter~\ref{chap:Methodology} 
+        and Chapter~\ref{chap:eval} respectively.
+\end{description}
+These three limitations collectively motivate the central design decisions of 
+KGVS, which is presented in Chapter~\ref{chap:Methodology}.
+
+\section{Chapter Summary}
+The literature reviewed in this chapter collectively motivates the 
+design of KGVS. Hallucination detection approaches are broadly split 
+into zero-resource methods, which are fundamentally limited by their 
+reliance on LLM sampling consistency, and external knowledge-based 
+methods, which either verify against unstructured text or retain NLI 
+dependence even when structured knowledge is involved. Neither category 
+explicitly targets logical inconsistencies within a single LLM response, 
+nor provides fine-grained categorisation of detected errors. These three 
+gaps directly shape the design decisions presented in the following chapter.

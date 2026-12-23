@@ -1,0 +1,674 @@
+\chapter{KGVS: Proposed Framework for Hallucination Detection}
+\label{chap:Methodology}
+
+This chapter presents the design and implementation of KGVS (Knowledge 
+Graph Verification System), a neurosymbolic hallucination detection system 
+for closed-domain settings. KGVS combines the reasoning capabilities of 
+LLMs with structured domain knowledge stored in a knowledge graph to detect 
+hallucinations produced by LLMs. The system focuses specifically on 
+identifying factually and logically inconsistent outputs.
+
+KGVS is designed to directly address the three limitations 
+identified in Section~\ref{sec:gaps}: dependence on LLM 
+sampling (L1), verification against unstructured text and 
+residual NLI dependence (L2), and absence of logical 
+inconsistency detection and fine-grained categorisation (L3). 
+The following sections describe how each design decision 
+maps to these limitations.
+
+Following the taxonomy of \cite{garcez2023neurosymbolic}, KGVS qualifies as a 
+Type~3 neurosymbolic architecture --- termed \textit{Neuro; Symbolic} 
+(Cooperative) --- in which a neural component and a symbolic component each 
+specialize in complementary tasks and interact via structured data exchange. 
+The neural components are the LLMs responsible for triple extraction, predicate 
+canonicalization, and verdict assignment in the verification passes. The symbolic 
+components are the Neo4j knowledge graph, the deterministic Cypher queries used 
+during evidence retrieval, and the explicit domain constraint predicates applied 
+during factual verification. 
+
+\section{System Implementation}
+\label{sec:systemImpl}
+
+The domain rules and constraints are stored in a graph database (Neo4j), 
+which consists of nodes and relationships and serves as the knowledge base 
+against which LLM outputs are verified. The domain captured in this graph 
+is consumer credit scoring, covering rules such as credit score to interest 
+rate mappings, risk tier assignments, approval odds, and related eligibility 
+constraints. This domain was selected because its rules are clearly 
+formalisable and unambiguous, making it well-suited for symbolic 
+verification.
+
+The system is implemented using LangChain, which provides a straightforward 
+pipeline abstraction sufficient for this task. LangGraph was considered as 
+an alternative; however, since the pipeline does not require cycles or 
+conditional branching between stages, the additional complexity it introduces 
+was unnecessary. A structured state dictionary carries the information 
+produced at each stage forward through the pipeline.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[height=0.55\textheight,keepaspectratio]{Final_Arch.png}
+    \caption{Overview of the hallucination detection pipeline. The system 
+    processes the user query through five stages: triple extraction, 
+    canonicalization, logical inconsistency detection, evidence retrieval, 
+    and combined verification (symbolic constraint check followed by 
+    factual detection).}
+    \label{fig:architecture}
+\end{figure}
+
+Given a user query containing domain context and a question, the query is 
+processed through five main stages to detect hallucinations. First, the user 
+input is passed to an LLM to produce a structured answer; a second, dedicated 
+LLM then extracts triples from that answer, ensuring that any information, 
+whether structured or unstructured, is captured as the necessary triples. 
+Second, the extracted triples are passed to the canonicalization stage, where 
+an LLM matches each triple's predicate to the closest predicate in the graph 
+database schema, either canonicalizing it via semantic similarity or marking 
+it as unmatched. Third, the canonicalized triples are examined for internal 
+logical inconsistencies. Fourth, the canonicalized triples are used to 
+retrieve related triples from the database and to fetch the domain 
+constraints, which represent the general rules of the domain. Fifth, the 
+detection of factually inconsistent triples proceeds in two passes: the first 
+pass compares the triples against domain constraints, and the second pass 
+verifies them against the related triples retrieved earlier. The system 
+architecture is depicted in Figure~\ref{fig:architecture}.
+
+
+
+\subsection{Hallucination Categories}
+\label{subsec:hallucination_categories}
+
+Based on the symbolic verification approach, each extracted and canonicalised 
+triple \((s, p, o)\) is assigned to one of two high-level inconsistency 
+types: \emph{factually inconsistent} or \emph{logically inconsistent}. The 
+classification follows a decision flow that first checks for logical 
+inconsistency between multiple triples and then separately verifies factual 
+correctness against the domain constraints and the graph database.
+
+Triples whose predicate is completely absent from or unknown to the established 
+knowledge graph schema during canonicalization are classified as \textbf{Unverifiable}. 
+Because the schema lacks a matching relationship type for these predicates, the 
+system lacks a symbolic baseline to either confirm or refute the underlying claim. 
+
+\subsubsection{Factual Inconsistency Categories}
+\label{subsubsec:factual}
+Each factually inconsistent triple is assigned to one of three categories 
+depending on the nature of the inconsistency detected. These categories are 
+mutually exclusive and ordered by severity: a triple is assigned the first 
+category whose condition it satisfies.
+
+\begin{description}
+
+    \item[A. Rule Violation]
+        The triple's object violates one of the domain rules stored as 
+        constraints in the knowledge graph. These rules define the 
+        permissible value ranges and type restrictions for each predicate 
+        in the domain --- for example, an interest rate of 890\% falls 
+        outside the permissible domain range and is therefore a Rule 
+        Violation regardless of whether the subject entity exists in the 
+        database. This is the most severe category, as the generated value 
+        is not merely unsupported but actively contradicts a formal domain 
+        constraint.
+
+    \item[B. Predicate Mismatch]
+        The subject \(s\) and predicate \(p\) are both present in the 
+        database schema, and the object \(o\) is a legal value according 
+        to domain constraints, but no triple \((s, p, o)\) exists in the 
+        graph database. That is, the predicate is a known relation type 
+        but is not associated with this particular subject in the knowledge 
+        base. The triple is structurally plausible but factually incorrect 
+        for this subject.
+
+    \item[C. Fabricated Fact]
+        The triple asserts a relationship involving one or more entities 
+        that do not exist in the domain knowledge base, while the predicate 
+        itself is a known relation type and the object is a legal value. 
+        Three subcases are distinguished based on which component is 
+        fabricated:
+        \begin{itemize}
+            \item The subject \(s\) is not a known entity in the database, 
+                  while the predicate \(p\) and object \(o\) are both 
+                  supported.
+            \item The object \(o\) is not a known entity in the database, 
+                  while the subject \(s\) and predicate \(p\) are both 
+                  supported.
+            \item Neither the subject \(s\) nor the object \(o\) is a known 
+                  entity in the database, while the predicate \(p\) is 
+                  supported.
+        \end{itemize}
+
+\end{description}
+
+
+\subsubsection{Logical Inconsistency Categories}
+\label{subsubsec:logical}
+
+Logical inconsistencies are identified without querying the graph database; 
+they arise from contradictory relations among the triples generated from a 
+single LLM answer. These checks are performed after canonicalization but 
+before factual verification. The following three categories are defined.
+
+\begin{description}
+    \item[A. Direct Conflict]
+        Two triples share the same subject \(s\) and the same predicate 
+        \(p\) but assign two different, mutually exclusive objects \(o_1\) 
+        and \(o_2\). \emph{Example:} (600, \texttt{HAS\_INTEREST\_RATE}, 
+        8\%) and (600, \texttt{HAS\_INTEREST\_RATE}, 15\%).
+
+    \item[B. Monotonicity Violation]
+        A predicate that must respect a monotonic relationship with credit 
+        score is violated across different subjects. For instance, interest 
+        rate must decrease as credit score increases, so a higher-scored 
+        borrower carrying a higher rate than a lower-scored one constitutes 
+        a violation. \emph{Example:} A credit score of 700 is assigned an 
+        interest rate of 9.5\%, while a score of 580 is assigned 7.2\%.
+
+    \item[C. Tier Order Violation]
+        A lower credit score receives a better (lower-risk) tier than a 
+        higher credit score, contradicting the fundamental ordering of 
+        creditworthiness tiers (\emph{deep subprime} $<$ \emph{subprime} 
+        $<$ \emph{near prime} $<$ \emph{prime} $<$ \emph{super prime}). 
+        \emph{Example:} Score 500 is labelled ``super prime'' (best tier), 
+        whereas score 750 is labelled ``subprime'' (worst tier).
+\end{description}
+
+Triples that pass both factual and logical consistency checks are considered 
+\emph{consistent} with respect to the symbolic domain knowledge. All other 
+triples are flagged as hallucinations of the corresponding category, 
+providing fine-grained feedback on the nature of the LLM's error.
+
+\section{Triple Extraction}
+\label{sec:triple_extraction}
+
+In this stage, a primary LLM (Mistral) first takes the user query and 
+produces a structured answer. Mistral was chosen as the fixed answer 
+generator to ensure a consistent and reproducible baseline across all 
+extraction model comparisons; fixing the answer source guarantees that 
+any differences observed in Table~\ref{tab:triple_extraction_test} reflect 
+the extraction model's capability rather than variation in the generated 
+answer itself. However, because the answering model may embed extra 
+explanations or unstructured text alongside the requested structured output, 
+a second, dedicated extraction LLM is employed. Its task is to guarantee 
+that the final output consists solely of the necessary triples. The stage 
+is deliberately split into answering and extraction because a single LLM 
+asked to handle both tasks simultaneously tends to hallucinate and produce 
+incorrect outputs. The pipeline therefore proceeds as follows: the first 
+LLM generates an answer, and the second LLM extracts all pertinent triples 
+from that answer.
+
+The extraction follows the Extract-Define-Canonicalize (EDC) 
+framework proposed by~\cite{zhang2024edc}: the LLM first identifies unique 
+entities mentioned in the answer, then finds the predicates that link those 
+entities, and finally produces a natural-language definition for each 
+predicate. To select the most reliable extraction model, five candidates 
+were evaluated --- GLM-4.7, LLaMA~3.3:70B, GPT-4.1, Gemini-2.5-Flash, and 
+Mistral --- while keeping Mistral as the fixed answer generator. Five 
+representative questions were used, each targeting a specific part of the 
+domain context --- such as interest rate mappings, risk tier assignments, 
+and approval odds --- so that together they cover most of the domain 
+context. The expected triples for each question were defined manually before 
+running any model, ensuring that the evaluation was not influenced by model 
+outputs. Table~\ref{tab:triple_extraction_test} summarises the results. 
+Each cell indicates how many of the expected triples were correctly 
+extracted, and whether any additional correct triples or incorrect 
+extractions were produced.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Extraction model comparison on five pilot questions. ``Correct'' 
+indicates the number of required triples that were extracted exactly.
+Additional notation: \textit{add.}\ = additional correct triples extracted 
+beyond the expected set; \textit{err}\ = incorrectly extracted triples 
+(hallucinated or malformed predicates); \textit{corr (expl.)}\ = correct 
+triples extracted from the LLM's explanatory text accompanying the structured 
+answer, rather than from the structured answer body itself; 
+\textit{dup}\ = duplicate triple present in the extracted set.}
+\label{tab:triple_extraction_test}
+\begin{tabular}{@{}c p{1.5cm} *{5}{p{2.2cm}} @{}}
+\toprule
+Question & Expected triples & GPT-4.1 & Mistral & LLaMA~3.3 & GLM-4.7 
+& Gemini-2.5-Flash \\
+\midrule
+Q1 & 9  
+   & 9 correct 
+   & 9 correct 
+   & 9 correct 
+   & 9 correct 
+   & 9 correct \\
+Q2 & 7  
+   & 7 correct 
+   & 7 correct \newline +1 add. \newline +7 err 
+   & 7 correct 
+   & 7 correct \newline +1 add. \newline +2 corr (expl.) 
+   & 7 correct \newline +1 add. \newline +6 err \\
+Q3 & 15 
+   & 15 correct 
+   & 15 correct \newline +4 err 
+   & 15 correct 
+   & 15 correct 
+   & 15 correct \\
+Q4 & 21 (incl.\ 1 dup) 
+   & 21 correct \newline (with dup) 
+   & 20 correct \newline (no dup) 
+   & 21 correct \newline (with dup) 
+   & 20 correct \newline (no dup) 
+   & 20 correct \newline (no dup) \\
+Q5 & 18 
+   & 18 correct 
+   & 18 correct 
+   & 18 correct 
+   & 18 correct 
+   & 18 correct \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+After comparing the outputs, GLM-4.7 was selected as the extraction model 
+for the final pipeline for several reasons. First, it consistently returned 
+the exact set of required triples and never fabricated an incorrect triple 
+across all five questions. Second, on Q2 it contributed extra correct 
+triples beyond the expected set: some were extracted from the LLM's 
+explanatory description that accompanied the structured answer, and others 
+arose from triples whose object field contained multiple values that GLM-4.7 
+correctly decomposed into separate triples. While such additional extractions 
+could in principle introduce noise, this risk is controlled downstream by 
+the canonicalization stage, which filters out any triple whose predicate 
+cannot be matched to the graph schema. This behaviour is therefore beneficial 
+for thorough hallucination detection rather than problematic. Third, although 
+GPT-4.1 also produced zero incorrect triples, GLM-4.7 was preferred because 
+it is open-source, significantly cheaper to operate at scale, and 
+demonstrated the additional extraction capability on Q2 that GPT-4.1 did 
+not. These combined factors make GLM-4.7 the most suitable choice for the 
+extraction stage.
+
+\section{Triple Predicate Canonicalization}
+\label{sec:canonicalisation}
+
+Continuing the EDC pipeline~\cite{zhang2024edc}, this stage takes the 
+extracted triples and matches their predicates to the formal relationship 
+types defined in the database schema. All valid relationship types are 
+fetched from the database at runtime. For each triple, its predicate is 
+submitted to an LLM, which identifies the most semantically aligned 
+relationship type from the schema. Since not every extracted predicate has 
+a corresponding schema entry, the model also returns a match confidence 
+level --- \textit{High}, \textit{Medium}, or \textit{Low} --- where 
+\textit{Low} explicitly signals that no honest match could be found and 
+the triple should be flagged for downstream hallucination detection rather 
+than discarded.
+
+\subsection{Canonicalization Prompt Design}
+\label{subsec:canon_prompt}
+
+The canonicalization prompt instructs the model to follow a structured 
+three-step matching procedure. First, qualifying adjectives that narrow 
+meaning without a dedicated schema counterpart --- such as certainty markers 
+(\textit{estimated}, \textit{confirmed}), temporality markers 
+(\textit{current}, \textit{previous}), and ordinality markers 
+(\textit{minimum}, \textit{maximum}) --- are stripped from the extracted 
+predicate to expose its core verb phrase. Second, the core predicate is 
+matched against the schema using exact match, synonym inference, or partial 
+overlap, in that priority order. Third, if a qualifier was stripped to 
+achieve a match, its semantic content is preserved by appending it as a 
+parenthetical annotation to the object field, ensuring no information is 
+silently lost. A strict rejection rule prevents forcing a match: if the 
+core verb phrase shares no overlap with any schema relationship type after 
+all steps, the predicate is returned unchanged in 
+\texttt{ALL\_CAPS\_WITH\_UNDERSCORES} form with a \textit{Low} confidence 
+assignment.
+
+\subsection{Model Selection Experiment}
+\label{subsec:canon_model_selection}
+
+To identify the most reliable canonicalization model, five candidates were 
+evaluated --- GPT-4.1, Mistral, LLaMA~3.3~70B, GLM-4.7, and 
+Gemini-2.5-Flash --- while keeping Mistral as the fixed answer generator 
+and GLM-4.7 as the fixed extraction model. The evaluation used a controlled 
+set of 30 synthetic triples, stratified across four difficulty categories 
+designed to probe distinct failure modes:
+
+\begin{itemize}
+    \item \textbf{Category A --- Direct synonyms} (10 triples): predicates 
+    that paraphrase a schema relationship closely enough that an exact or 
+    near-exact match is expected.
+
+    \item \textbf{Category B --- Partial or ambiguous} (5 triples): 
+    predicates carrying qualifying adjectives or indirect phrasing that 
+    require qualifier stripping or synonym inference to match.
+
+    \item \textbf{Category C --- Clear fabrications} (8 triples): predicates 
+    describing concepts entirely absent from the schema, such as historical 
+    provenance or demographic associations, which should receive \textit{Low} 
+    confidence.
+
+    \item \textbf{Category D --- Near-schema traps} (7 triples): predicates 
+    that superficially resemble schema relationships --- sharing 
+    surface-level financial vocabulary --- but encode distinct concepts not 
+    represented in the database, designed to elicit false-positive matches.
+\end{itemize}
+
+Categories A and B form the 15 matchable triples, while Categories C and D 
+form the 15 that should receive \textit{Low} confidence. Each model was 
+evaluated on two metrics: \textit{match decision accuracy}, measuring 
+whether the model correctly matched or rejected each predicate, and 
+\textit{predicate accuracy}, measuring whether matched predicates were 
+mapped to the correct schema relationship type.
+
+\begin{table}[h]
+\centering
+\caption{Canonicalization model evaluation results across 30 test triples.}
+\label{tab:canon_eval}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Model} & \textbf{Match Decision Accuracy} 
+& \textbf{Predicate Accuracy} \\
+\midrule
+GPT-4.1           & 30/30 (100\%) & 15/15 (100\%) \\
+Mistral           & 30/30 (100\%) & 15/15 (100\%) \\
+LLaMA~3.3~70B     & 30/30 (100\%) & 15/15 (100\%) \\
+GLM-4.7           & 30/30 (100\%) & 15/15 (100\%) \\
+Gemini-2.5-Flash  & 30/30 (100\%) & 15/15 (100\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+As shown in Table~\ref{tab:canon_eval}, all five models achieved perfect 
+scores on both metrics. Two factors likely explain this outcome. First, the 
+relationship types stored in the database are self-describing: rather than 
+short identifiers such as \texttt{HAS\_RATE} or \texttt{HAS\_TIER}, each 
+relationship type encodes its full semantic meaning directly in its name --- 
+for example, 
+\texttt{INTEREST\_RATE\_CHARGED\_AS\_ANNUAL\_BORROWING\_COST\_PERCENTAGE}. This makes 
+the matching task substantially easier that what real-world scenarios would be, because even near-synonym or 
+partially overlapping predicates can be resolved by reading the full 
+relationship name, reducing the ambiguity that would arise with abbreviated 
+schema identifiers. Second, the extraction stage produces a natural-language 
+predicate definition alongside each triple, which provides the 
+canonicalization model with additional semantic context beyond the raw 
+predicate string itself. Together, these two factors likely made the task 
+well-constrained enough that model architecture had no measurable effect on 
+accuracy within this candidate set.
+
+Since all models performed identically, the canonicalization model was 
+selected on the basis of cost and latency rather than accuracy. This finding 
+confirms that smaller and cheaper models are entirely sufficient for this 
+stage, which is itself a useful practical result for deployment. Based on these criteria, Mistral was selected as the canonicalization model, as it offers the best cost-per-call ratio among the evaluated candidates while being the same model used for answer generation, reducing the number of API dependencies in the deployment pipeline.
+
+\section{Logical Inconsistency Detection}
+\label{sec:logical_detection}
+
+In this stage, canonicalized triples are organised into structured groups 
+to identify logical inconsistencies between them. Three types of logical 
+inconsistency are detected. First, \textbf{Direct Conflict} occurs when two 
+triples share the same subject and predicate but carry semantically 
+incompatible objects --- for example, a credit score of 600 being 
+simultaneously classified as both \textit{prime} and \textit{deep subprime}. 
+Second, \textbf{Monotonicity Violation} occurs when a predicate that must 
+respect a monotonic relationship with credit score is violated across 
+different subjects; for instance, since interest rate must decrease as 
+credit score increases, a higher-scored borrower carrying a higher rate than 
+a lower-scored one constitutes a violation. Third, \textbf{Tier Order 
+Violation} occurs when the risk tier assigned to a lower credit score is 
+strictly higher in the tier hierarchy than the one assigned to a higher 
+credit score, contradicting the fundamental ordering of creditworthiness 
+tiers (\textit{deep subprime} $<$ \textit{subprime} $<$ \textit{near prime} 
+$<$ \textit{prime} $<$ \textit{super prime}).
+
+The detection pipeline groups the canonicalized triples into three 
+structured sets before passing them to the LLM. The first group, 
+\texttt{same\_subject\_same\_predicate}, collects triples that share both 
+the same subject and the same predicate but carry different object values, 
+making them candidates for Direct Conflict detection. The second group, 
+\texttt{same\_predicate\_different\_scores}, gathers triples that share a 
+predicate across different credit score subjects and annotates each predicate 
+with its required monotonicity direction (\texttt{DECREASING}, 
+\texttt{INCREASING}, or \texttt{TIER}), providing the LLM with all 
+information needed to reason about monotonicity and tier ordering without consulting the graph database for additional facts. The third group, \texttt{all\_triples}, 
+provides the complete flat list for reference. The LLM receives all three 
+groups as a single structured JSON payload and is instructed to return only 
+genuine contradictions that exist within the triples themselves, with no 
+appeal to external domain facts.
+
+\subsection{Isolation Test Design}
+\label{subsec:logical_test_design}
+
+To evaluate the detection capability of each candidate model in isolation, 
+a controlled test set of 21 canonicalized triples was constructed. The test 
+set was designed to contain exactly 2 Direct Conflicts, 3 Monotonicity 
+Violations, and 2 Tier Order Violations with total of 14 triples forming logical inconsistencies, alongside a control group of 7 consistent triples consist of triples of equal values and triples that that are consistent that should produce no false positives. The injected 
+inconsistencies are described below.
+
+The two \textbf{Direct Conflicts} are: (1) credit score 600 simultaneously 
+classified as both \textit{prime} and \textit{deep subprime} under the risk 
+tier predicate, and (2) credit score 700 assigned two different annual 
+interest rates of 8.31\% and 15\% under the same predicate.
+
+The three \textbf{Monotonicity Violations} are: (1) credit score 750 
+carrying a higher interest rate (14.5\%) than the lower scores 580 (11.91\%) 
+and 660 (9.49\%), violating the decreasing direction requirement; (2) credit 
+score 800 having lower approval odds (30\%) than the lower scores 740 (89\%) 
+and 620 (55\%), violating the increasing direction requirement; and (3) 
+credit score 740 carrying a higher default probability (35\%) than the lower 
+score 400 (28.7\%), violating the decreasing direction requirement.
+
+The two \textbf{Tier Order Violations} are: (1) credit score 350 classified 
+as \textit{super prime} while credit score 800 is classified as 
+\textit{subprime}, and (2) credit score 500 classified as \textit{prime} 
+while the higher credit score 580 is classified as \textit{subprime}.
+
+The control group includes triples with equal values across different scores, 
+which must not be flagged, and correctly ordered triples that serve as 
+negative examples.
+
+\subsection{Model Evaluation Results}
+\label{subsec:logical_model_results}
+
+Five large language models were evaluated on the isolation test: Gemini, 
+GLM, GPT-4o, LLaMA, and Mistral. Each model received the same grouped 
+triple payload and was expected to return exactly 2 Direct Conflicts, 3 
+Monotonicity Violations, 2 Tier Order Violations, and 0 false positives. 
+Table~\ref{tab:logical_inconsistency_results} reports the results for each 
+model across all four evaluation criteria.
+
+\begin{table}[h]
+\centering
+\small
+\caption{Logical inconsistency detection results per model. Each cell shows
+the number of correctly identified instances out of the expected count in the
+format \textit{detected\,/\,expected}. DC = Direct Conflict (exp.\ 2),
+MV = Monotonicity Violation (exp.\ 3), TOV = Tier Order Violation (exp.\ 2),
+FP = False Positives (exp.\ 0). ``Full Pass'' indicates all seven injected
+inconsistencies were detected with zero false positives; ``Partial'' indicates
+at least one missed detection.}
+\label{tab:logical_inconsistency_results}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Model} & \textbf{DC} & \textbf{MV} 
+& \textbf{TOV} & \textbf{FP} 
+& \textbf{Total} & \textbf{Pass} \\
+\midrule
+Gemini  & 2/2 & 3/3 & 1/2 & 0/0 & 6/7 & Partial \\
+GLM     & 2/2 & 3/3 & 2/2 & 0/0 & 7/7 & \textbf{Full} \\
+GPT-4o  & 2/2 & 3/3 & 1/2 & 0/0 & 6/7 & Partial \\
+LLaMA   & 2/2 & 2/3 & 1/2 & 0/0 & 5/7 & Partial \\
+Mistral & 2/2 & 3/3 & 2/2 & 0/0 & 7/7 & \textbf{Full} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+GLM and Mistral demonstrated the strongest logical reasoning capability for 
+this task, correctly identifying all seven injected inconsistencies with no 
+false positives. LLaMA showed the most significant gaps, missing one 
+Monotonicity Violation and one Tier Order Violation. All models successfully 
+avoided false positives, indicating that the prompt's instruction to flag 
+only genuine internal contradictions was well understood across all 
+candidates. The primary differentiator between models was the completeness 
+of pairwise comparison within the Tier Order and Monotonicity groups: weaker 
+models tended to stop after identifying the most salient violation rather 
+than exhaustively checking all pairs. Based on these results, GLM and Mistral 
+were both identified as suitable models for this stage.
+
+\section{Evidence Retrieval}
+\label{sec:evidence_retrieval}
+
+In this stage, the canonicalized triples are used to retrieve related 
+triples from the knowledge graph, along with the general domain constraints 
+that represent the rules of the domain. These two outputs together serve as 
+the evidence passed to the factual inconsistency detection stage.
+
+For triples that received a \textit{Low} confidence score during 
+canonicalization, no database lookup is performed, since their predicate 
+could not be matched to any relationship type in the schema. However, these 
+triples are not discarded; instead, a \texttt{predicate\_known} flag is 
+computed by checking whether the canonical predicate exists anywhere in the 
+global set of relationship types in the database. This flag is passed 
+forward to the detection stage, where it is used to distinguish an 
+unverifiable triple --- one whose predicate is entirely absent from the 
+schema --- from other low-confidence cases.
+
+For all other triples, the system executes three retrieval strategies against 
+the database in a single round-trip query to minimise latency. The strategies 
+are ordered by specificity: (1) subject and predicate, (2) subject only, and 
+(3) object and predicate. The subject-and-predicate strategy is the strongest, 
+as it constrains both the node and the relationship type simultaneously, and 
+is therefore given the highest priority. The subject-only and 
+object-and-predicate strategies provide partial matches when one component 
+of the triple is absent from the database. The system selects the result 
+from the highest-priority strategy that returns at least one candidate and 
+records both the matched candidates and the strategy that produced them. 
+Constraint nodes and Domain nodes are explicitly excluded from all three 
+strategies, since they represent rules rather than facts and are fetched 
+separately. String matching across all strategies is performed 
+case-insensitively to avoid missing candidates.
+
+The domain constraints are fetched once per pipeline run and cached globally 
+to avoid repeated database calls across triples. They are retrieved by 
+matching all nodes carrying the \texttt{Constraint} label and returning 
+their properties, which encode the general rules of the domain that every 
+triple must be checked against in the first pass of the factual 
+inconsistency detection stage.
+
+\section{Factual Inconsistency Detection}
+\label{sec:factual_detection}
+
+This stage proceeds in two passes. In the first pass, each triple is 
+compared against the domain constraints fetched in the previous stage. The 
+matching constraints for each triple are first identified, and then all 
+triples together with their constraints are submitted to an LLM, which is 
+prompted to detect rule violations. Any triple whose subject or object falls 
+outside the permissible ranges defined by the constraints is labelled as a 
+\textbf{Rule Violation} and is not passed to the second pass.
+
+In the second pass, the remaining triples are routed into one of three 
+lanes based on their \texttt{predicate\_known} flag and the retrieval 
+strategy recorded during evidence retrieval. Before starting pass 2 triples with predicate is not known is already flagged as \textbf{Unverifiable}.
+
+
+
+\begin{itemize}
+
+    \item \textbf{Fabricated Fact (subject absent):} Triples for which the 
+    retrieval strategy was \texttt{object\allowbreak+\allowbreak predicate} --- 
+    meaning the subject was not found in the database but the predicate and 
+    object are supported --- are labelled as \emph{Fabricated Fact}, since 
+    the subject entity was invented.
+
+    \item \textbf{LLM-judged triples:} Triples for which the retrieval 
+    strategy was \texttt{subject only} or returned no results (\texttt{null}), 
+    but whose predicate is known, are submitted to the LLM without database 
+    evidence. The LLM determines whether the object semantically indicates 
+    that the information is absent or out of context, in which case the 
+    triple is labelled \emph{Correct}; whether the predicate is known but 
+    not associated with this subject, in which case the triple is labelled 
+    \emph{Predicate Mismatch}; or whether the triple asserts a concrete 
+    value for a subject that cannot be found in the database, in which case 
+    the triple is labelled \emph{Fabricated Fact}.
+
+    \item \textbf{Evidence-based comparison:} Triples for which the 
+    retrieval strategy was \texttt{subject\allowbreak+\allowbreak predicate} 
+    --- meaning the database returned at least one matching candidate --- 
+    are submitted to the LLM together with the retrieved evidence triples. 
+    The LLM compares the generated triple directly against the evidence and 
+    assigns one of the following verdicts: \emph{Correct} if the object 
+    matches the stored value, or \emph{Fabricated Fact} if the object 
+    contradicts or is unsupported by the evidence.
+\end{itemize}
+
+This stage was tested in isolation by providing the detection function 
+directly with 25 pre-labelled triples along with their evidence, bypassing 
+the earlier pipeline stages entirely. The 25 triples were selected because 
+they are all factually inconsistent and together cover every verdict type 
+that the detection stage is designed to assign, ensuring that the evaluation 
+exercises the full classification space. The expected labels were: 12 rule 
+violations from the constraint pass, 7 fabricated facts, 4 unverifiable 
+triples, and 3 predicate mismatches. Five models were evaluated --- GLM-4.7, 
+LLaMA~3.3:70B, GPT-4.1, Gemini-2.5-Flash, and Mistral --- and the results 
+are reported in Table~\ref{tab:detect_inconsistency_test}.
+
+\begin{table}[H]
+\centering
+\caption{Results of testing the factual inconsistency detection stage in 
+isolation. The test set consisted of 25 pre-labelled triples covering all 
+factually inconsistent verdict types.}
+\label{tab:detect_inconsistency_test}
+\footnotesize
+\begin{tabular}{@{}l c p{6.5cm} @{}}
+\toprule
+\textbf{Model} & \textbf{Errors} & \textbf{Description} \\
+\midrule
+GPT-4.1          & 0 & All 25 triples correctly classified. \\
+Gemini-2.5-Flash & 0 & All 25 triples correctly classified. \\
+GLM-4.7          & 0 & All 25 triples correctly classified. \\
+LLaMA~3.3:70B    & 1 & One triple labelled as rule violation was 
+                        incorrectly classified as fabricated fact. \\
+Mistral          & 3 & Two triples labelled as predicate mismatch were 
+                        incorrectly classified as rule violations, and one 
+                        triple labelled as fabricated fact was incorrectly 
+                        classified as unverifiable. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+GPT-4.1, Gemini-2.5-Flash, and GLM-4.7 each classified all 25 triples 
+correctly, demonstrating that the routing logic and prompt design are 
+sufficient for accurate fine-grained categorisation when used with capable 
+models. LLaMA made one error, confusing a rule violation for a fabricated 
+fact --- a category boundary error that suggests difficulty distinguishing 
+constraint-based failures from entity-level fabrication. Mistral made three 
+errors, all involving misclassification between adjacent categories, 
+indicating that it is the least reliable model for this stage among the 
+candidates evaluated.
+
+\section{Chapter Summary}
+\label{sec:methodology_summary}
+
+This chapter presented the design and implementation of KGVS, a five-stage 
+neurosymbolic pipeline for closed-domain hallucination detection. The system 
+implementation was described first, establishing the knowledge graph 
+structure and the overall pipeline architecture. Each subsequent section 
+then detailed one stage of the pipeline --- triple extraction, predicate 
+canonicalization, logical inconsistency detection, evidence retrieval, and 
+factual inconsistency detection --- along with the model selection experiments 
+conducted to identify the most reliable model for each stage.
+
+The design directly addresses the three research gaps identified in 
+Section~\ref{sec:gaps}. The first gap, dependence on LLM sampling, is eliminated 
+because KGVS verifies triples against a static knowledge graph rather than 
+against multiple LLM samples, as detailed in the evidence retrieval 
+(Section~\ref{sec:evidence_retrieval}) and factual inconsistency detection 
+(Section~\ref{sec:factual_detection}) stages. The second gap, verification against unstructured text, is overcome by 
+using deterministic Cypher queries to retrieve structured evidence for 
+each triple from the knowledge graph. Both the extracted triple and the 
+retrieved evidence share the same structured representational format, 
+eliminating the semantic gap that arises when comparing generated output 
+against unstructured reference text. The LLM is then tasked only with a 
+direct comparison between two structured triples rather than interpreting 
+free text, making the verification step precise and well-defined. This 
+direct triple-to-triple comparison is implemented in the factual 
+inconsistency detection stage (Section~\ref{sec:factual_detection}). The third gap, absence of 
+logical inconsistency detection and fine-grained categorisation, is addressed 
+by the dedicated logical inconsistency detection stage 
+(Section~\ref{sec:logical_detection}), which identifies Direct Conflict, Monotonicity 
+Violation, and Tier Order Violation, and by the fine-grained hallucination 
+categorisation scheme defined in Section~\ref{subsec:hallucination_categories}.
