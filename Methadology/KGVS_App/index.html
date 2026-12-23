@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KGVS answer check</title>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#17171a);--ink:light-dark(#16161a,#f2f1ec);--soft:light-dark(#5b5b63,#aaa9b0);--line:light-dark(#d9d9de,#3a3a41);
+--field:light-dark(#f5f5f7,#212126);--band:#ffdc26;--mark:light-dark(#ffe873,#6b5b00);
+--red:light-dark(#c3142d,#ff7d86);--redbg:light-dark(#fde9eb,#43191f);--ok:light-dark(#1d5fc4,#8db8ff);--btn:light-dark(#16161a,#ffdc26);--btnink:light-dark(#fff,#16161a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-inline:max(4vw,16px)}.in{max-width:1240px;margin:auto}
+header{background:var(--band);color:#16161a;padding-block:22px 26px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05;margin:0 0 8px;letter-spacing:-.02em;font-weight:750}
+header p{margin:0;max-width:62ch}
+h2{font-size:20px;line-height:1.25;margin:0}
+button,select,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:8px 14px}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.picks{padding-block:18px 6px}.picks button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.desk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;padding-block:14px}
+.pane{display:flex;flex-direction:column;gap:8px}
+.pane .top{display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:10px}
+.small{font-size:14px;color:var(--soft)}
+textarea,.paper{width:100%;min-height:250px;flex:1;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:16px 18px;line-height:1.65;margin:0}
+textarea{resize:vertical;font-size:16px}
+.paper{font:18px/1.75 "Iowan Old Style","Palatino Linotype",Georgia,serif;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;max-height:440px;overflow:auto}
+#sourceView{font-size:16px}.paper{min-height:130px}
+#question{width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--field);padding:10px 14px}
+mark{background:var(--mark);color:inherit;border-radius:3px;padding-block:2px}
+.f{all:unset;cursor:pointer;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.f:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.f.ok{text-decoration:underline dotted var(--soft) 1.5px;text-underline-offset:5px}
+.f.bad{color:var(--red);text-decoration:underline wavy var(--red) 1.5px;text-underline-offset:5px}
+.f.on{background:var(--mark)}.f sup{font:700 11px/1 system-ui,sans-serif;margin-inline-start:2px}
+.go{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:650;padding-inline:22px}
+.act{padding-block:4px 20px;border-bottom:1px solid var(--line)}
+.act label{display:flex;align-items:center;gap:8px;min-height:44px}
+.act input{width:20px;height:20px;accent-color:var(--ok)}
+select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;max-width:100%}
+.note{flex-basis:100%;margin:0}
+#error{background:var(--redbg);color:var(--red);padding:12px 16px;border-radius:8px;margin-block:16px}
+ol.steps{list-style:none;margin:0;padding:22px 0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.steps li{border-top:4px solid var(--line);padding-top:8px;font-size:14px;line-height:1.3}
+.steps b{display:block;font-size:15px}.steps span{color:var(--soft)}
+.steps .done{border-color:var(--ink)}.steps .now{border-color:var(--red)}.steps .now b::after{content:" …"}
+#result{padding-block:6px 56px}
+.verdict{padding-block:16px 18px}.verdict h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.01em}.verdict p{margin:6px 0 0;max-width:75ch}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:34px;align-items:start}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.head button{min-height:44px}.head button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#facts{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+#facts li{border-bottom:1px solid var(--line)}
+.fact{width:100%;text-align:start;border:0;border-radius:0;background:none;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:12px 4px;align-items:baseline}
+.fact .n{color:var(--soft);font-variant-numeric:tabular-nums}.tag{font-size:14px;font-weight:650;color:var(--ok);white-space:nowrap}.wrong .tag{color:var(--red)}
+.more{padding:0 8px 16px 42px;font-size:15px}.more dl{margin:0;display:grid;grid-template-columns:88px minmax(0,1fr);gap:6px 12px}
+.more dt{color:var(--soft)}.more dd{margin:0;overflow-wrap:anywhere}
+#graph{max-height:560px;overflow:auto;border-top:1px solid var(--line);padding-top:10px}
+.g{display:grid;grid-template-columns:minmax(0,34%) 36px minmax(0,1fr);align-items:center;margin-bottom:14px}
+.g .s{font-weight:650;font-size:15px;line-height:1.25;overflow-wrap:anywhere;text-align:end;padding-inline-end:8px}
+.g svg{display:block;width:36px}.g path{fill:none;stroke:var(--line);stroke-width:1.6;vector-effect:non-scaling-stroke}.g path.on{stroke:var(--red);stroke-width:2.6}
+.g .t{height:46px;display:flex;flex-direction:column;justify-content:center;line-height:1.25;padding:2px 8px;border-radius:6px}
+.g .t.on{background:var(--mark)}.g .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g .p{font-size:13px;color:var(--soft)}.g .on .p{color:inherit}
+[hidden]{display:none!important}
+@media(max-width:860px){.desk,.cols{grid-template-columns:minmax(0,1fr)}textarea{min-height:190px}ol.steps{grid-template-columns:minmax(0,1fr);gap:6px}.steps li{border-top:0;border-inline-start:4px solid var(--line);padding:2px 0 2px 10px}}
+@media(max-width:480px){.fact{grid-template-columns:22px minmax(0,1fr)}.fact .tag{grid-column:2}.more{padding-inline-start:36px}.more dl{grid-template-columns:minmax(0,1fr);gap:2px}.more dd{margin-bottom:8px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in">
+<h1>Does the answer match its source?</h1>
+<p>KGVS splits an answer into single facts and looks for evidence for each one. It checks against your source only, not against the whole world.</p>
+</div></header>
+<main class="band"><div class="in">
+<div class="picks row" id="picks" role="group" aria-label="Examples"></div>
+<div class="desk">
+<section class="pane">
+<div class="top"><h2><label for="source">Source</label></h2><span class="small" id="sourceCount"></span></div>
+<textarea id="source" placeholder="Paste the text the answer should be based on. JSON records work too."></textarea>
+<div class="paper" id="sourceView" tabindex="0" aria-label="Source with evidence" hidden></div>
+</section>
+<section class="pane">
+<div class="top"><h2><label for="answer" id="answerLabel">Answer to check</label></h2><button id="swap" type="button">Ask a question instead</button></div>
+<input id="question" aria-label="Question" placeholder="Ask something about the source" hidden>
+<p class="small" id="askNote" style="margin:0" hidden>The model answers from the source, then KGVS checks that answer.</p>
+<textarea id="answer" placeholder="Paste the answer you want to check."></textarea>
+<div class="paper" id="answerView" tabindex="0" aria-label="Checked answer" hidden></div>
+</section>
+</div>
+<div class="act row">
+<button class="go" id="go" type="button">Check answer</button>
+<button id="stop" type="button" hidden>Stop</button>
+<button id="edit" type="button" hidden>Edit texts</button>
+<label for="model">Model <select id="model"></select></label>
+<label><input type="checkbox" id="use_text" checked> Use source text as evidence</label>
+<label><input type="checkbox" id="use_logic" checked> Look for contradictions</label>
+<label><input type="checkbox" id="credit_rules"> Credit-score rules</label>
+<p class="small note" id="cost">A check sends your texts to the chosen model provider and uses about 6 to 7 of the daily requests.</p>
+</div>
+<div id="error" role="alert" hidden></div>
+<ol class="steps" id="steps" aria-label="Pipeline"></ol>
+<section id="result" hidden>
+<div class="verdict" aria-live="polite"><h2 id="headline"></h2><p id="summary"></p><p class="small" id="origin"></p></div>
+<div class="cols">
+<div><div class="head"><h2>Facts</h2><div class="row"><button id="onlyWrong" type="button" aria-pressed="false">Only problems</button><button id="save" type="button">Download result</button></div></div><ul id="facts"></ul></div>
+<div><div class="head"><h2>Knowledge graph of the source</h2><span class="small" id="graphCount" style="min-height:44px;display:flex;align-items:center"></span></div><div id="graph" tabindex="0" aria-label="Facts of the source"></div></div>
+</div>
+</section>
+</div></main>
+<script>{
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const STEPS=[['graph','Build graph','Facts of the source'],['extract','Split answer','Into single facts'],['match','Match names','To the graph'],['logic','Contradictions','Inside the answer'],['verify','First check','Facts against evidence'],['second','Second look','Only doubtful facts'],['code','Code checks','Evidence and values']];
+const NAMES={CORRECT:'Supported',CONTRADICTED:'Contradicted',FABRICATED_FACT:'Not in source',RULE_VIOLATION:'Breaks a rule',UNVERIFIABLE:'Undecided'};
+let examples=[],limits={},asking=false,running=null,shown=null,selected=-1,onlyWrong=false;
+
+function steps(now,seen=new Set(),finished=false){
+  const at=STEPS.findIndex(s=>s[0]===now);
+  $('steps').replaceChildren(...STEPS.map(([id,name,what],i)=>{
+    const done=finished||i<at,li=el('li',done?'done':i===at?'now':'');
+    const used=!finished||id==='code'||id==='graph'||seen.has(id);
+    li.append(el('b','',name),el('span','',done&&!used?'Not needed here':what));
+    if(i===at&&!finished)li.setAttribute('aria-current','step');
+    return li}))}
+
+function editing(on){
+  for(const [a,b] of [['source','sourceView'],['answer','answerView']]){$(a).hidden=!on;$(b).hidden=on}
+  $('question').hidden=$('askNote').hidden=!(on&&asking);if(on&&asking)$('answer').hidden=true;
+  $('swap').hidden=!on;$('edit').hidden=on||!!running;$('go').hidden=!on;
+  if(on){$('result').hidden=true;steps('')}
+  count()}
+
+function count(){const n=$('source').value.length;$('sourceCount').textContent=n?`${n.toLocaleString('en')} of ${limits.source?.toLocaleString('en')||''} characters`:''}
+
+function ask(on){asking=on;$('swap').textContent=on?'Paste an answer instead':'Ask a question instead';$('answerLabel').textContent=on?'Question':'Answer to check';$('answerLabel').htmlFor=on?'question':'answer';$('go').textContent=on?'Answer and check':'Check answer';editing(true)}
+
+function parts(text,marks,make){ // marks: [start,end,payload], later ones win
+  const own=new Array(text.length).fill(null);
+  for(const m of marks)for(let i=m[0];i<m[1];i++)own[i]=m;
+  const out=[];
+  for(let i=0;i<text.length;){let j=i;while(j<text.length&&own[j]===own[i])j++;
+    const piece=text.slice(i,j);out.push(own[i]?make(piece,own[i][2],own[i][1]===j):document.createTextNode(piece));i=j}
+  return out}
+
+function drawAnswer(){
+  const marks=shown.facts.map((f,i)=>[f.start,f.end,i]).sort((a,b)=>shown.facts[a[2]].wrong-shown.facts[b[2]].wrong||(b[1]-b[0])-(a[1]-a[0]));
+  $('answerView').replaceChildren(...parts(shown.answer,marks,(t,i,last)=>{
+    const f=shown.facts[i],b=el('span',`f ${f.wrong?'bad':'ok'}${i===selected?' on':''}`,t);
+    b.tabIndex=0;b.setAttribute('role','button');b.setAttribute('aria-label',`${t}: fact ${i+1}, ${NAMES[f.verdict]}`);
+    if(last)b.append(el('sup','',i+1));
+    b.onclick=()=>select(i,true);b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select(i,true)}};
+    return b}))}
+
+function drawSource(){
+  const places=selected<0?[]:shown.facts[selected].places;
+  $('sourceView').replaceChildren(...parts(shown.source,places.map(p=>[...p,0]),t=>el('mark','',t)));
+  const m=$('sourceView').querySelector('mark');if(m)$('sourceView').scrollTop=m.offsetTop-$('sourceView').offsetTop-60}
+
+function drawFacts(){
+  const rows=shown.facts.map((f,i)=>[f,i]).filter(([f])=>!onlyWrong||f.wrong);
+  $('facts').replaceChildren(...rows.map(([f,i])=>{
+    const li=el('li',f.wrong?'wrong':''),b=el('button','fact');b.type='button';b.id='fact-'+i;b.setAttribute('aria-expanded',i===selected);
+    b.append(el('span','n',i+1),el('span','',f.claim.map(x=>/^[A-Z0-9_]+$/.test(x)&&x.includes('_')||/^[A-Z]{3,}$/.test(x)?x.replaceAll('_',' ').toLowerCase():x).join(' · ')),el('span','tag',NAMES[f.verdict]));
+    b.onclick=()=>select(i===selected?-1:i);li.append(b);
+    if(i===selected){const d=el('div','more'),dl=el('dl');
+      const add=(k,v)=>dl.append(el('dt','',k),el('dd','',v));
+      add('In answer',`“${f.quote||shown.answer.slice(f.start,f.end)}”`);
+      add('Evidence',f.evidence.length?f.evidence.join(' … '):'None found in the source');
+      if(f.reason)add('Reason',f.reason);
+      if(f.by)add('Decided by',f.by==='domain rule'?'Domain rule, in code':`${f.by[0].toUpperCase()+f.by.slice(1)}, in code`);
+      else if(f.first)add('Path',f.first===f.verdict?'Second look agreed with the first check':`First check: ${NAMES[f.first].toLowerCase()}. Second look: ${NAMES[f.verdict].toLowerCase()}`);
+      d.append(dl);li.append(d)}
+    return li}));
+  if(!rows.length)$('facts').append(el('li','small',onlyWrong?'No problems found.':'The answer states no checkable facts.'))}
+
+function drawGraph(list){
+  const on=new Set(shown&&selected>=0?shown.facts[selected].graph:[]),groups=new Map();
+  list.forEach((t,i)=>{if(!groups.has(t.subject))groups.set(t.subject,[]);groups.get(t.subject).push([t,i])});
+  $('graphCount').textContent=`${list.length} fact${list.length===1?'':'s'}`;
+  const H=46,NS='http://www.w3.org/2000/svg';
+  $('graph').replaceChildren(...[...groups].map(([s,rows])=>{
+    const g=el('div','g'),svg=document.createElementNS(NS,'svg'),h=rows.length*H;
+    svg.setAttribute('viewBox',`0 0 36 ${h}`);svg.setAttribute('height',h);svg.setAttribute('aria-hidden','true');
+    const box=el('div');
+    rows.forEach(([t,i],n)=>{const y=n*H+H/2,p=document.createElementNS(NS,'path');p.setAttribute('d',`M0 ${h/2}C20 ${h/2} 14 ${y} 36 ${y}`);if(on.has(i))p.setAttribute('class','on');svg.append(p);
+      const r=el('div','t'+(on.has(i)?' on':''));r.title=`${t.predicate}: ${t.object}`;r.append(el('div','p',t.predicate.replaceAll('_',' ').toLowerCase()),el('div','',t.object));box.append(r)});
+    g.append(el('div','s',s),svg,box);return g}));
+  const hit=$('graph').querySelector('.t.on');if(hit)$('graph').scrollTop=hit.offsetTop-$('graph').offsetTop-120}
+
+function select(i,scroll){selected=i;if(i>=0&&onlyWrong&&!shown.facts[i].wrong)toggle(false);drawAnswer();drawSource();drawFacts();drawGraph(shown.graph);
+  const f=i>=0&&$('fact-'+i);if(f){if(scroll)f.scrollIntoView({block:'nearest'});else f.focus({preventScroll:true})}}
+function toggle(on){onlyWrong=on;$('onlyWrong').setAttribute('aria-pressed',on)}
+
+function show(r,source,origin){
+  shown={...r,source};toggle(false);
+  const bad=r.facts.filter(f=>f.wrong).length,n=r.facts.length,open=r.facts.filter(f=>f.verdict==='UNVERIFIABLE').length;
+  $('headline').textContent=!n?'No checkable facts found':bad?`${bad} of ${n} facts ${bad===1?'has':'have'} a problem`:r.conflicts.length?'The answer contradicts itself':open?`No problems found, ${open} of ${n} facts undecided`:n===1?'The fact is supported':`All ${n} facts are supported`;
+  const extra=r.conflicts.map(c=>`Contradiction between facts ${c.facts.map(x=>x+1).join(' and ')}: ${c.reason}`);
+  $('summary').textContent=[...extra,'Select a fact to see its evidence. KGVS can be wrong, so read the evidence before you rely on a verdict.'].join(' ');
+  $('origin').textContent=origin;
+  $('result').hidden=false;editing(false);
+  selected=r.facts.findIndex(f=>f.wrong);if(selected<0&&n)selected=0;
+  drawAnswer();drawSource();drawFacts();drawGraph(r.graph)}
+
+function load(i){const e=examples[i];
+  [...$('picks').querySelectorAll('button')].forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
+  $('error').hidden=true;
+  if(i<0||!e){$('source').value=$('answer').value=$('question').value='';$('credit_rules').checked=false;ask(false);$('source').focus();return}
+  if(asking)ask(false);
+  $('source').value=e.source;$('answer').value=e.answer;$('credit_rules').checked=!!e.credit_rules;$('use_text').checked=$('use_logic').checked=true;
+  if(e.result){show(e.result,e.source,`Saved example run with ${e.result.model}, ${e.result.requests} requests.`);steps('',new Set(e.result.stages||STEPS.map(s=>s[0])),true)}else editing(true)}
+
+function fail(text){$('error').textContent=text;$('error').hidden=false}
+
+async function run(){
+  const source=$('source').value.trim();$('error').hidden=true;
+  const body={source,answer:asking?'':$('answer').value,question:asking?$('question').value:'',model:$('model').value,use_text:$('use_text').checked,use_logic:$('use_logic').checked,credit_rules:$('credit_rules').checked};
+  running=new AbortController();const seen=new Set();let result=null,problem='',model=$('model').selectedOptions[0]?.text.replace(/ \(.*/,'');
+  $('go').disabled=true;$('go').textContent='Checking';$('stop').hidden=false;$('result').hidden=true;steps('graph');
+  try{
+    const res=await fetch('/api/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:running.signal});
+    if(!res.ok)problem=(await res.json()).error;
+    else{const reader=res.body.pipeThrough(new TextDecoderStream()).getReader();let rest='';
+      for(;;){const {value,done}=await reader.read();if(done)break;rest+=value;const lines=rest.split('\n');rest=lines.pop();
+        for(const line of lines){const e=JSON.parse(line);
+          if(e.stage){if(e.stage!=='answer'){seen.add(e.stage);steps(e.stage)}$('cost').textContent=e.stage==='answer'?'The model is writing the answer.':`${e.requests} request${e.requests===1?'':'s'} sent so far.`}
+          if(e.result)result=e.result;if(e.error)problem=e.error}}
+      if(!result&&!problem)problem='The check ended early. Try again.'}
+  }catch(e){problem=e.name==='AbortError'?'':'The app does not answer. Is server.py still running?'}
+  running=null;$('go').disabled=false;$('go').textContent=asking?'Answer and check':'Check answer';$('stop').hidden=true;
+  $('cost').textContent='A check sends your texts to the chosen model provider and uses about 6 to 7 of the daily requests.';
+  if(result){show(result,source,`Checked with ${model}, ${result.requests} requests.`);steps('',seen,true)}else{steps('');if(problem)fail(problem)}}
+
+$('go').onclick=run;$('stop').onclick=()=>running?.abort();$('edit').onclick=()=>editing(true);$('swap').onclick=()=>ask(!asking);
+$('source').oninput=count;$('question').onkeydown=e=>{if(e.key==='Enter'&&!running)run()};
+$('onlyWrong').onclick=()=>{toggle(!onlyWrong);if(onlyWrong&&selected>=0&&!shown.facts[selected].wrong)selected=-1;drawAnswer();drawSource();drawFacts();drawGraph(shown.graph)};
+$('save').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(shown,null,1)],{type:'application/json'}));a.download='kgvs_result.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+steps('');
+fetch('/api/start').then(r=>r.json()).then(d=>{
+  examples=d.examples;limits=d.limits;
+  $('model').append(...d.models.map(m=>{const o=el('option','',m.name+(m.speed?` (${m.speed})`:''));o.value=m.id;return o}));
+  const add=(text,i)=>{const b=el('button','',text);b.type='button';b.onclick=()=>{if(!running)load(i)};$('picks').append(b)};
+  examples.forEach((e,i)=>add(e.title,i));add('Start with your own text',-1);
+  if(examples.length)load(0);else editing(true)
+}).catch(()=>fail('The app does not answer. Is server.py still running?'));
+}</script>
+</body>
+</html>

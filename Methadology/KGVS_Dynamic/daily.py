@@ -47,6 +47,12 @@ def original(step, data, test, need=None):
             "hold": not USE_SELFCHECK, "command": ["selfcheck_original.py", step, "--data", data]}
 
 
+def qags(method):
+    """Test 7: the LLM alone (judge) and the same LLM with KGVS."""
+    return {"test": 7, "what": f"qags: {method}", "where": "gemini", "need": 474,
+            "file": HERE / "results" / f"qags_gemini_{method}.jsonl", "command": ["qags.py", "--method", method]}
+
+
 PARTS = [
     ragtruth(1, "nli", "local"),
     ragtruth(5, "lettucedetect", "local"),
@@ -63,6 +69,8 @@ PARTS = [
     credit("nli", "local"),
     original("score", "credit", 3),
     ragtruth(2, "kgvs-graph-only", "gemini"),
+    qags("judge"),
+    qags("kgvs"),
     ragtruth(6, "judge", "groq", SECOND),
     ragtruth(6, "kgvs", "groq", SECOND),
 ]

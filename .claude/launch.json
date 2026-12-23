@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "kgvs-app",
+      "runtimeExecutable": "Methadology/venv/bin/python",
+      "runtimeArgs": ["-u", "Methadology/KGVS_App/server.py"],
+      "port": 8765
+    }
+  ]
+}

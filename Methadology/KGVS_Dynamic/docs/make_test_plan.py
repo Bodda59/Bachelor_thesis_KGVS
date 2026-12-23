@@ -51,11 +51,11 @@ def code(*lines):
 
 
 story += [Paragraph("KGVS test plan", P["title"]),
-          Paragraph("Six tests for the thesis and the paper. Written on 23 December 2026 and shortened to 396 answers the same day.", P["sub"])]
+          Paragraph("Seven tests for the thesis and the paper. Written on 23 December 2026. Test 1 was shortened to 396 answers and test 7 was added the same day.", P["sub"])]
 p("<b>On hold:</b> SelfCheckGPT waits for the professor's decision. The program skips it in tests 1 and 3, and the requests and days below do not count it. "
   "The decision has to be made before the scores of test 1 are opened.")
 p("KGVS takes the facts out of an answer, checks them against a knowledge graph and the source text, and flags the "
-  "answer as hallucinated if any fact is wrong or unsupported. These six tests measure how well it does this, "
+  "answer as hallucinated if any fact is wrong or unsupported. These seven tests measure how well it does this, "
   "compared with other methods, and which parts of it matter. The version under test is frozen: the runner refuses "
   "to start the test set if the code of KGVS or the baselines has changed.")
 table([["Test", "Question it answers", "Data", "Main result"],
@@ -64,7 +64,8 @@ table([["Test", "Question it answers", "Data", "Main result"],
        ["3. Credit scoring", "What do the domain rules add?", "200 answers to the 100 thesis questions, labelled by code", "F1 with and without rules"],
        ["4. Explanations", "Do people agree with KGVS's verdicts and reasons?", "100 facts, two raters", "Agreement and Cohen's kappa"],
        ["5. Trained detector", "How far is KGVS from a model trained on RAGTruth?", "The same 396 answers", "F1 of LettuceDetect"],
-       ["6. Second model", "Does the result hold with another LLM?", "90 of the 396 answers", "F1 of KGVS and the judge"]],
+       ["6. Second model", "Does the result hold with another LLM?", "90 of the 396 answers", "F1 of KGVS and the judge"],
+       ["7. LLM with and without KGVS", "Does KGVS improve the LLM?", "QAGS-C and QAGS-X, 474 news summaries, and RAGTruth", "Gain in balanced accuracy"]],
       [.17, .37, .25, .21])
 
 h1("Rules for all tests")
@@ -166,6 +167,21 @@ code("python score.py results/test_groq_kgvs.jsonl results/test_groq_judge.jsonl
      "  results/test_groq_kgvs.jsonl --open --partial")
 p("The second command shows Gemini's results on the same 90 answers.")
 
+h1("Test 7: does KGVS improve the LLM?")
+p("The LLM alone is compared with the same LLM plus KGVS, on two more public datasets. \"Alone\" is the judge: one prompt with the source and the answer. "
+  "Both sides use the same model, so the difference shows what the KGVS pipeline adds. The GraphEval paper (Sansford et al., 2024) tests its method in the same way, with and without it.")
+table([["Dataset", "Summaries", "Articles from", "Average length"],
+       ["QAGS-C", "235", "CNN/DailyMail", "49 words"],
+       ["QAGS-X", "239", "XSum", "18 words"]], [.22, .2, .34, .24])
+bullets("<b>Data:</b> all 474 summaries of QAGS (Wang et al., 2020), written by two older summarization models.",
+        "<b>Labels:</b> three people judged each sentence and the majority counts. A summary is correct only if all its sentences are.",
+        "<b>Main measure:</b> the gain in balanced accuracy, with KGVS minus alone, for each dataset with a 95% interval and a p-value.",
+        "<b>Average gain:</b> Gemini on RAGTruth, QAGS-C and QAGS-X, weighted by the number of answers.",
+        "<b>Rows from other tests:</b> RAGTruth with Gemini (test 1) and with gpt-oss-120b (test 6, 90 answers, not in the average).",
+        "<b>KGVS stays frozen,</b> also after the scores of test 1 are known. A gain near zero or below zero is reported too.")
+code("python daily.py run gemini --only 7",
+     "python qags.py --score --open --latex table7.tex")
+
 h1("Requests and time")
 p("The free limits decide the speed, not the computer. Gemini allows 500 requests per day for each project, and Groq about 100. "
   "KGVS numbers are estimates from the small runs, at about 6.5 requests per answer on RAGTruth and 4 on credit scoring.")
@@ -182,8 +198,10 @@ table([["Test", "Part", "Runs on", "Requests"],
        ["3", "KGVS with and without rules", "Gemini", "about 1,800"],
        ["4", "Rating by two people", "Browser", "0"],
        ["6", "Judge and KGVS, 90 answers", "Groq", "about 680"],
-       ["<b>Total</b>", "", "", "<b>about 7,700 Gemini and 680 Groq</b>"]], [.12, .4, .22, .26])
-p("With one free Gemini key, test 1 takes <b>about 6 to 7 days</b> and all Gemini parts <b>about 16 days</b>, with about 40 minutes of running per day. SelfCheckGPT would add about 5 days, 3 of them in test 1. "
+       ["7", "KGVS, 474 summaries", "Gemini", "about 3,100"],
+       ["7", "LLM alone (judge), 474 summaries", "Gemini", "474"],
+       ["<b>Total</b>", "", "", "<b>about 11,300 Gemini and 680 Groq</b>"]], [.12, .4, .22, .26])
+p("With one free Gemini key, test 1 takes <b>about 6 to 7 days</b> and all Gemini parts <b>about 24 days</b>, with about 40 minutes of running per day. SelfCheckGPT would add about 5 days, 3 of them in test 1. "
   "With a paid key it is probably a few days. Several keys must not be combined: Google's terms forbid getting around the limit.")
 
 h1("Daily plan")
@@ -202,7 +220,8 @@ table([["Day", "Gemini (500 requests per day)", "Next to it"],
        ["7", "Test 1 is finished. <b>Open the scores of test 1</b>", "Test 4: make the rating pages. Both raters start. Open test 6"],
        ["7 to 11", "Test 3: answers and all methods", "Then <font face='Courier'>daily.py run local</font> for RAG + NLI"],
        ["12 to 16", "Test 2: graph only", "Open test 3. Kappa for test 4, reading the 50 mistakes"],
-       ["17", "Open test 2", "Tables for the thesis"]],
+       ["17 to 24", "Test 7: LLM alone, then KGVS", "Open test 2. Tables for the thesis"],
+       ["25", "Open test 7", "Last table for the thesis"]],
       [.12, .44, .44])
 p("Gemini's limit resets at about 10:00 local time. Groq seems to give requests back one by one over 24 hours, so once a day is enough. "
   "<font face='Courier'>caffeinate</font> keeps the Mac awake; the laptop has to stay open and connected to power.")
@@ -213,7 +232,10 @@ bullets("The prompts and checks of KGVS were improved on 20 training answers of 
         "When the plan was cut, two scores were already open: LettuceDetect on all 900 answers and the judge of test 6 on 88 answers. The scores of RAG + NLI were not open.",
         "The score of LettuceDetect (76.7 F1 on 900 answers) was opened on 23 December 2026, before KGVS ran on the test answers. KGVS was already frozen and stays unchanged.",
         "The score of the judge with gpt-oss-120b (test 6) was opened on the same day, at 88 of 90 answers and before KGVS ran with that model.",
-        "The score of KGVS was looked at once during test 1, at 53 of 396 answers. KGVS was not changed afterwards, and the sample stays at 396.",
+        "The score of KGVS was looked at twice during test 1, at 53 and at 58 of 396 answers. At the second look, the judge and RAG + NLI were also scored, only on the same 58 answers (all summaries). Their scores on the 396 answers stayed closed. KGVS was not changed afterwards, and the sample stays at 396.",
+        "Test 7 was added on 23 December 2026, after that look at KGVS and before the final scores of test 1 were opened. KGVS had not run on QAGS.",
+        "Test 7 was first planned as a comparison with a rebuilt GraphEval. This was changed the same day, before anything ran on QAGS. QAGS has only news summaries.",
+        "20 of the 474 QAGS articles also appear in RAGTruth. None belongs to the 20 development answers, and one belongs to the 396 answers of test 1.",
         "SelfCheckGPT normally asks the model that wrote the answer for the extra answers. Most of RAGTruth's models cannot be asked again, so Gemini writes them. In test 3 it is the same model.",
         "SelfCheckGPT was first planned with our own code and 3 extra answers. It was replaced by the original package on 23 December 2026, before it ran on any test answer, and then put on hold.",
         "KGVS is stricter than the human labels in some cases: it flags details that the source does not state but people accepted.",

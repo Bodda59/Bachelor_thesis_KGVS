@@ -11,6 +11,7 @@ from run_ragtruth import Pace, is_rate_limit, load_ragtruth
 import ablations
 import credit
 import daily
+import qags
 import rating
 import selfcheck_original
 import trained_detector
@@ -605,6 +606,66 @@ class OriginalSelfCheck(unittest.TestCase):
         texts = selfcheck_original.as_sentences(['{"score": 633, "attribute": "interest rate", "value": "10.1%"}', "?"],
                                                 {"source_id": "Q1"})
         self.assertEqual(texts, ["The interest rate for credit score 633 is 10.1%.", "No value is given."])
+
+
+class Qags(unittest.TestCase):
+    ARTICLE = "Ann has age 30. Bob has job cook."
+
+    def folder(self, tmp):
+        def row(*sentences):
+            return {"article": self.ARTICLE, "summary_sentences": [
+                {"sentence": s, "responses": [{"worker_id": i, "response": v} for i, v in enumerate(votes)]}
+                for s, votes in sentences]}
+        rows = [row(("Ann has age 30.", ("yes", "yes", "no")), ("Bob has job pilot.", ("no", "no", "yes"))),
+                row(("Bob has job cook.", ("yes", "yes", "yes")))]
+        for file, _ in qags.FILES.values():
+            (Path(tmp) / file).write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+
+    def test_majority_labels_and_places(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.folder(tmp)
+            got = list(qags.load_qags(tmp))
+        self.assertEqual([e["id"] for e in got], ["QAGS-C-0", "QAGS-C-1", "QAGS-X-0", "QAGS-X-1"])
+        self.assertEqual([bool(e["gold"]) for e in got], [True, False, True, False])
+        g = got[0]["gold"][0]
+        self.assertEqual(got[0]["answer"][g["start"]:g["end"]], "Bob has job pilot.")
+
+    @staticmethod
+    def rows(verdicts):
+        """Two answers per source, the first hallucinated, the second correct."""
+        return [{"id": str(i), "source_id": str(i // 2), "gold": [] if i % 2 else [1], "hallucinated": v}
+                for i, v in enumerate(verdicts)]
+
+    def test_gain_interval_and_p_value(self):
+        alone, ours = self.rows([True, True] * 30), self.rows([True, False] * 30)
+        pairs = qags.pair_counts(alone, ours)
+        self.assertEqual((qags.accuracy([p[0] for p in pairs]), qags.accuracy([p[1] for p in pairs])), (0.5, 1))
+        self.assertEqual(qags.gain(pairs), 0.5)
+        self.assertEqual(qags.middle(qags.gains(pairs, 200)), (0.5, 0.5))
+        self.assertLess(qags.p_value(pairs), 0.01)
+        self.assertEqual(qags.p_value(qags.pair_counts(alone, alone)), 1)
+
+    def test_accuracy_agrees_with_score(self):
+        rows = self.rows([True, False, False, True, True, False, False, False, True, True])
+        self.assertAlmostEqual(qags.accuracy([p[0] for p in qags.pair_counts(rows, rows)]), balanced_accuracy(rows))
+
+    def test_average_is_weighted_by_answers(self):
+        mean, span = qags.average([{"n": 3, "gain": 0.1, "draws": [0.1] * 40}, {"n": 1, "gain": -0.1, "draws": [-0.1] * 40}])
+        self.assertAlmostEqual(mean, 0.05)
+        self.assertAlmostEqual(span[0], 0.05)
+
+    def test_table_stays_closed_until_complete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "a.jsonl"
+            path.write_text("\n".join(map(json.dumps, self.rows([True, False]))), encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                qags.compare([("X", "Gemini", ["0", "1", "2"], path, path)])
+            self.assertEqual(qags.compare([("X", "Gemini", ["0", "1"], path, path)])[0]["gain"], 0)
+
+    def test_files_match_the_daily_plan(self):
+        for p in daily.PARTS:
+            if p["test"] == 7:
+                self.assertEqual(p["file"], qags.output(p["command"][-1]))
 
 
 if __name__ == "__main__":

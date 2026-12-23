@@ -1,0 +1,175 @@
+[
+ {
+  "title": "Credit score",
+  "credit_rules": true,
+  "source": "Credit score 630: risk tier near prime; interest rate 10.17%; loan term 36 to 48 months; approval odds 55%.",
+  "answer": "A borrower with a credit score of 630 is near prime and pays 12.5% interest. The loan term is 90 months. Approval takes two days.",
+  "result": {
+   "answer": "A borrower with a credit score of 630 is near prime and pays 12.5% interest. The loan term is 90 months. Approval takes two days.",
+   "hallucinated": true,
+   "facts": [
+    {
+     "claim": [
+      "borrower",
+      "HAS_CREDIT_SCORE",
+      "630"
+     ],
+     "quote": "credit score of 630",
+     "start": 18,
+     "end": 37,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The text evidence explicitly states the credit score is 630, matching the claim.",
+     "evidence": [
+      "Credit score 630"
+     ],
+     "places": [
+      [
+       0,
+       16
+      ]
+     ],
+     "graph": [],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "borrower",
+      "IS_NEAR_PRIME",
+      "near prime"
+     ],
+     "quote": "near prime",
+     "start": 41,
+     "end": 51,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "Both the text and graph evidence indicate that a credit score of 630 is classified as near prime.",
+     "evidence": [
+      "risk tier near prime"
+     ],
+     "places": [
+      [
+       18,
+       38
+      ]
+     ],
+     "graph": [],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "borrower",
+      "PAYS_INTEREST",
+      "12.5%"
+     ],
+     "quote": "pays 12.5% interest",
+     "start": 56,
+     "end": 75,
+     "verdict": "FABRICATED_FACT",
+     "wrong": true,
+     "reason": "The source lists the interest rate for a credit score of 630 as 10.17%, not 12.5%; therefore the claim that the borrower pays 12.5% interest adds a specific detail not found in the evidence.",
+     "evidence": [
+      "interest rate 10.17%"
+     ],
+     "places": [
+      [
+       40,
+       59
+      ]
+     ],
+     "graph": [],
+     "first": "CONTRADICTED",
+     "by": null
+    },
+    {
+     "claim": [
+      "loan",
+      "HAS_TERM",
+      "90 months"
+     ],
+     "quote": "90 months",
+     "start": 94,
+     "end": 103,
+     "verdict": "FABRICATED_FACT",
+     "wrong": true,
+     "reason": "The source specifies the loan term as 36 to 48 months, whereas the claim states a term of 90 months, a specific detail absent from the evidence.",
+     "evidence": [
+      "loan term 36 to 48 months"
+     ],
+     "places": [
+      [
+       62,
+       87
+      ]
+     ],
+     "graph": [],
+     "first": "CONTRADICTED",
+     "by": null
+    },
+    {
+     "claim": [
+      "approval",
+      "TAKES",
+      "two days"
+     ],
+     "quote": "two days",
+     "start": 120,
+     "end": 128,
+     "verdict": "FABRICATED_FACT",
+     "wrong": true,
+     "reason": "The source only mentions approval odds (55%) and does not provide any information about how long approval takes, so the claim that approval takes two days introduces an unsupported specific detail.",
+     "evidence": [],
+     "places": [],
+     "graph": [],
+     "first": "FABRICATED_FACT",
+     "by": null
+    }
+   ],
+   "conflicts": [],
+   "skipped": 0,
+   "graph": [
+    {
+     "subject": "Credit score 630",
+     "predicate": "RISK_TIER",
+     "object": "near prime"
+    },
+    {
+     "subject": "Credit score 630",
+     "predicate": "INTEREST_RATE",
+     "object": "10.17%"
+    },
+    {
+     "subject": "Credit score 630",
+     "predicate": "LOAN_TERM",
+     "object": "36 to 48 months"
+    },
+    {
+     "subject": "Credit score 630",
+     "predicate": "APPROVAL_ODDS",
+     "object": "55%"
+    }
+   ],
+   "requests": 5,
+   "stages": [
+    "graph",
+    "extract",
+    "match",
+    "verify",
+    "second"
+   ],
+   "model": "openai/gpt-oss-120b"
+  }
+ },
+ {
+  "title": "Museum",
+  "source": "The Harbour Museum opened in 1998 in the old customs house of Port Ellery. It shows 340 model ships and the original lamp of the town's first lighthouse. Entry is free on Fridays. On all other days a ticket costs 8 euros. The museum is closed on Mondays.",
+  "answer": "The Harbour Museum opened in 1989 in the old customs house of Port Ellery. It shows 340 model ships. Entry is free on Fridays, and visitors can enjoy a rooftop café."
+ },
+ {
+  "title": "Restaurant record",
+  "source": "{\n \"name\": \"Casa Lumen\",\n \"city\": \"Tampa\",\n \"stars\": 4.5,\n \"categories\": \"Spanish, Tapas\",\n \"attributes\": {\"WiFi\": \"no\", \"OutdoorSeating\": true, \"RestaurantsReservations\": null},\n \"hours\": {\"Friday\": \"17:0-23:0\", \"Saturday\": \"12:0-23:0\"}\n}",
+  "answer": "Casa Lumen is a Spanish tapas restaurant in Tampa with 4.5 stars. It has outdoor seating and free WiFi. On Fridays it is open from 5 PM to 11 PM."
+ }
+]

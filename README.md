@@ -11,7 +11,7 @@ The repository holds two versions:
 | Tested on | 100 own questions, 4 LLMs | RAGTruth, a public dataset with human labels |
 | Code | [kgvs/](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/kgvs) | [KGVS_Dynamic/](Methadology/KGVS_Dynamic) |
 
-**Contents:** [Architecture](#architecture-version-2) · [What changed](#what-changed-from-version-1) · [What we compare](#what-we-compare) · [Running the tests](#running-the-tests) · [Version 1](#version-1-credit-scoring)
+**Contents:** [Architecture](#architecture-version-2) · [What changed](#what-changed-from-version-1) · [What we compare](#what-we-compare) · [Try it](#try-it-in-the-browser) · [Running the tests](#running-the-tests) · [Version 1](#version-1-credit-scoring)
 
 ## Research Objective
 
@@ -133,7 +133,7 @@ KGVS and the judge use the same LLM, so a difference between them comes from the
 
 **Scores of the main test are added here when KGVS has finished all 396 answers.**
 
-### The Six Tests
+### The Seven Tests
 
 | Test | Question | Status |
 |---|---|---|
@@ -143,13 +143,29 @@ KGVS and the judge use the same LLM, so a difference between them comes from the
 | 4. Explanations | Do two people agree with KGVS's verdicts and reasons? | After test 1 |
 | 5. Trained detector | How far is KGVS from LettuceDetect? | Detector finished |
 | 6. Second LLM | Does the result hold with gpt-oss-120b? (90 answers) | Running |
+| 7. LLM with and without KGVS | Does KGVS improve the LLM? The LLM alone against the same LLM + KGVS on RAGTruth and [QAGS](https://github.com/W4ngatang/qags) (QAGS-C and QAGS-X, 474 news summaries, gain in balanced accuracy) | Ready |
 
 KGVS was developed on 20 training answers and then frozen: the test runner refuses to start if [the frozen version](Methadology/KGVS_Dynamic/frozen/frozen.json) has changed. All rules and settings are in the [test plan](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf).
+
+## Try It in the Browser
+
+A small web app runs KGVS on your own texts. Paste a source and an answer, or ask a question about the source and let the model answer it first. The page shows each pipeline stage as it runs, marks the problems in the answer and shows the evidence for every fact.
+
+```bash
+cd Methadology/KGVS_App
+../venv/bin/python server.py
+```
+
+Then open <http://127.0.0.1:8765>. The app needs the `.env` file from [Setup](#setup).
+
+- It uses the pipeline of `KGVS_Dynamic` unchanged. Two parts can be switched off to see their effect: the source text as evidence, and the logic check.
+- Each check uses about 6 to 7 requests of the chosen model's daily limit, the same limit the tests use.
+- Texts are sent to the chosen model provider. The app runs only on your own computer.
 
 ## Running the Tests
 
 1. Create the environment and `.env` file as described in [Setup](#setup).
-2. Put `response.jsonl` and `source_info.jsonl` from [RAGTruth](https://github.com/ParticleMedia/RAGTruth) into `Methadology/KGVS_Dynamic/data/ragtruth/`.
+2. Put `response.jsonl` and `source_info.jsonl` from [RAGTruth](https://github.com/ParticleMedia/RAGTruth) into `Methadology/KGVS_Dynamic/data/ragtruth/`, and `mturk_cnndm.jsonl` and `mturk_xsum.jsonl` from [QAGS](https://github.com/W4ngatang/qags) into `data/qags/` next to it.
 3. Run from `Methadology/KGVS_Dynamic`:
 
 ```bash
@@ -163,7 +179,7 @@ python -m unittest                                 # offline tests, no model nee
 |---|---|
 | `kgvs_dynamic.py` | KGVS version 2 |
 | `baselines.py`, `trained_detector.py`, `selfcheck_original.py` | The methods it is compared with |
-| `run_ragtruth.py`, `credit.py` | Run a method on RAGTruth or on the credit questions |
+| `run_ragtruth.py`, `credit.py`, `qags.py` | Run a method on RAGTruth, on the credit questions or on QAGS |
 | `score.py`, `ablations.py`, `rating.py` | Results, effect of each part, human ratings |
 
 ## Version 1: Credit Scoring
@@ -390,6 +406,7 @@ The labels were made by one person, and the original answers were not saved, onl
 │   │   ├── frozen/                   # the version under test
 │   │   ├── results/                  # one line per checked answer
 │   │   └── docs/                     # test plan and architecture diagram
+│   ├── KGVS_App/                     # web app to try KGVS
 │   └── Tests/
 │       ├── Test_Parts/
 │       ├── Test_Before/
@@ -402,7 +419,7 @@ The labels were made by one person, and the original answers were not saved, onl
 ## Key Files
 
 - [kgvs_dynamic.py](Methadology/KGVS_Dynamic/kgvs_dynamic.py) — version 2
-- [KGVS_Test_Plan.pdf](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf) — the six tests, commands and schedule
+- [KGVS_Test_Plan.pdf](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf) — the seven tests, commands and schedule
 - [kgvs/](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/kgvs) — version 1, one file per stage
 - [01_run_one_question.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/notebooks/01_run_one_question.ipynb) — run the full pipeline on one question
 - [02_stage_by_stage.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/notebooks/02_stage_by_stage.ipynb) — run and inspect each stage
@@ -478,7 +495,7 @@ Run the cells in order. The pipeline expects:
 
 1. Finish the main test and publish all results, also where KGVS is worse.
 2. Compare KGVS with a similar system that checks facts one by one, such as RefChecker.
-3. Test on a second public dataset.
+3. Run test 7 on QAGS-C and QAGS-X.
 4. Reduce the number of LLM requests per answer.
 
 ## Citation
