@@ -16,6 +16,7 @@
 \usepackage{cite}
 \usepackage{multirow}
 \usepackage{booktabs}
+\usepackage{xcolor}
 \usepackage{appendix}
 \usepackage[pdfborder={0 0 0}, colorlinks=true, linkcolor=black, citecolor=blue]{hyperref}
 \usepackage{algorithmic}
@@ -41,6 +42,11 @@
 
 % Controls how deep the TOC goes: 3 = subsubsection appears in TOC
 \setcounter{tocdepth}{3}
+% Placeholders for results that are not finished yet (red in the PDF).
+% Search the .tex files for \tba before submitting: nothing may be left.
+\newcommand{\tba}{\textcolor{red}{TBA}}
+\newcommand{\tbatext}[1]{\textcolor{red}{[#1]}}
+
 \newcommand{\submissionDay}{23}
 \newcommand{\submissionMonth}{Aug}
 \newcommand{\submissionYear}{2026}

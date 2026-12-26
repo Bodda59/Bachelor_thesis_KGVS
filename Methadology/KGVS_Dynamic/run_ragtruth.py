@@ -4,7 +4,7 @@
     python run_ragtruth.py --method kgvs --limit 1 --split train
     python score.py results/*.jsonl
 
-Methods: kgvs, kgvs-judge, kgvs-graph-only, kgvs-no-logic, judge, selfcheck, nli, lettucedetect.
+Methods: kgvs, kgvs-judge, kgvs-graph-only, kgvs-text-only, kgvs-no-logic, judge, nli, lettucedetect.
 kgvs-judge reuses the saved kgvs and judge results, so run those two first.
 --limit counts sources per task type (six answers each). The sources are a fixed random
 sample, so every method gets the same answers, and a larger limit adds to a smaller one.
@@ -34,14 +34,13 @@ KGVS_OPTIONS = {"kgvs": {}, "kgvs-graph-only": {"use_text": False}, "kgvs-no-log
 # Requests per minute, a little under the free limits (Gemini's is 15). Groq also allows only 8,000
 # tokens per minute, which is about 3 requests here. Change with --rpm.
 RPM = {"gemini": 12, "groq": 3, "openrouter": 12}
-METHODS = [*KGVS_OPTIONS, "kgvs-judge", "judge", "selfcheck", "nli", "lettucedetect"]
+METHODS = [*KGVS_OPTIONS, "kgvs-text-only", "kgvs-judge", "judge", "nli", "lettucedetect"]
 
 
 def prompt_version(method):
     """Changes when a prompt of the method changes, so old and new results are never mixed."""
     prompts = {"judge": [baselines.JUDGE_PROMPT], "nli": [baselines.SPLIT_VERSION],
-               "lettucedetect": [trained_detector.VERSION],
-               "selfcheck": [baselines.SPLIT_VERSION, baselines.SAMPLE_PROMPT, baselines.SELFCHECK_PROMPT]}.get(
+               "lettucedetect": [trained_detector.VERSION]}.get(
         method, [str(kgvs.PASSAGES), str(kgvs.RECHECK_PASSAGES), kgvs.CODE_VERSION, kgvs.GRAPH_PROMPT,
                  kgvs.EXTRACT_PROMPT, kgvs.COVERAGE_PROMPT, kgvs.RECHECK_PROMPT, kgvs.PROOF_PROMPT, kgvs.CANONICALIZE_PROMPT,
                  kgvs.LOGIC_PROMPT, kgvs.VERIFY_PROMPT]
@@ -129,6 +128,41 @@ def is_daily_limit(error):
     return "429" in str(error) and bool(re.search(r"per[ -]?day", str(error), re.I))
 
 
+def is_too_large(error):
+    """Groq refuses a request that alone is over its tokens per minute. Trying again cannot help."""
+    return getattr(error, "status_code", None) == 413 or "Request too large" in str(error)
+
+
+def halves(user):
+    """Split the facts of a request into two requests. Everything else, such as the source passages,
+    stays in both, so each fact is checked with the same evidence. None if it cannot be split."""
+    try:
+        payload, end = json.JSONDecoder().raw_decode(user)
+    except ValueError:
+        return None
+    field = next((k for k in ("items", "triples") if k in payload), None) if isinstance(payload, dict) else None
+    facts = payload[field] if field else payload
+    if not isinstance(facts, list) or len(facts) < 2:
+        return None
+    middle = len(facts) // 2
+    return [json.dumps({**payload, field: part} if field else part, ensure_ascii=False) + user[end:]
+            for part in (facts[:middle], facts[middle:])]
+
+
+def split_if_too_large(llm):
+    """Send a refused request in halves and join the replies. Facts keep their ids, so nothing shifts."""
+    def smaller(system, user):
+        try:
+            return llm(system, user)
+        except Exception as e:
+            parts = halves(user) if is_too_large(e) else None
+            if not parts:
+                raise
+        print("Request too large for the model's limit, sending it in two parts", flush=True)
+        return json.dumps([x for part in parts for x in kgvs.parse_array(smaller(system, part))], ensure_ascii=False)
+    return smaller
+
+
 def make_llm(name, pace, temperature=0, keys=None):
     provider, model = model_specs()[name]
     keys = keys or Keys(api_keys(provider))
@@ -143,13 +177,27 @@ def make_llm(name, pace, temperature=0, keys=None):
             except Exception as e:
                 if not (is_daily_limit(e) and keys.used_up(index)):
                     raise
-    return llm
+    return split_if_too_large(llm)
 
 
-def make_checker(method, llm, sampler, entailment, cache_dir, tag, saved=None):
+def text_only(ex, llm, cache_dir, tag):
+    """KGVS without its graph (an ablation). The code of KGVS is frozen, so it finds an empty graph in
+    the place where it saves finished graphs. Everything that needs the graph then has nothing to use:
+    graph evidence, matching names to the graph and the value check."""
+    folder, text = Path(cache_dir) / "no-graph", kgvs.as_text(ex["context"])
+    key = hashlib.sha256("\0".join([tag, kgvs.GRAPH_PROMPT, text]).encode()).hexdigest()[:24]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{key}.json").write_text("[]", encoding="utf-8")
+    result = kgvs.run(ex["context"], llm, answer=ex["answer"], cache_dir=folder, cache_tag=tag)
+    if result["graph_size"]:
+        raise RuntimeError("the text-only run used a graph")
+    return result
+
+
+def make_checker(method, llm, entailment, cache_dir, tag, saved=None):
     """Return check(example) -> result fields. saved: {"kgvs": {id: row}, "judge": {id: row}}"""
     if method == "kgvs-judge":
-        own, judged = (make_checker(m, llm, None, None, cache_dir, tag) for m in ("kgvs", "judge"))
+        own, judged = (make_checker(m, llm, None, cache_dir, tag) for m in ("kgvs", "judge"))
 
         def both(ex):
             base = (saved or {}).get("kgvs", {}).get(ex["id"]) or own(ex)
@@ -161,10 +209,10 @@ def make_checker(method, llm, sampler, entailment, cache_dir, tag, saved=None):
     if method in KGVS_OPTIONS:
         return lambda ex: kgvs.run(ex["context"], llm, answer=ex["answer"], cache_dir=cache_dir,
                                    cache_tag=tag, **KGVS_OPTIONS[method])
+    if method == "kgvs-text-only":
+        return lambda ex: text_only(ex, llm, cache_dir, tag)
     if method == "judge":
         return lambda ex: baselines.judge(ex, llm)
-    if method == "selfcheck":
-        return lambda ex: baselines.selfcheck(ex, llm, baselines.sample_answers(ex, sampler, cache_dir, tag))
     if method == "lettucedetect":
         return lambda ex: trained_detector.trained(ex, entailment)
     return lambda ex: baselines.nli(ex, entailment)
@@ -182,8 +230,7 @@ def dry_run(examples, method, model_id):
              kgvs.CANONICALIZE_PROMPT: "canonicalize", kgvs.VERIFY_PROMPT: "verify",
              kgvs.COVERAGE_PROMPT: "coverage", kgvs.RECHECK_PROMPT: "second look",
              kgvs.PROOF_PROMPT: "find proof",
-             baselines.JUDGE_PROMPT: "judge", baselines.SAMPLE_PROMPT: "sample",
-             baselines.SELFCHECK_PROMPT: "check"}
+             baselines.JUDGE_PROMPT: "judge"}
 
     def stand_in(system, user):
         nonlocal chars
@@ -194,14 +241,10 @@ def dry_run(examples, method, model_id):
         if system == kgvs.EXTRACT_PROMPT:
             return json.dumps([{"subject": f"s{i}", "predicate": "P", "object": "o", "sentence_id": int(i)}
                                for i in re.findall(r"^\[(\d+)\]", user, re.M)])
-        if system == baselines.SELFCHECK_PROMPT:
-            data = json.loads(user)
-            return json.dumps([{"id": s["id"], "supported": [True] * len(data["references"])}
-                               for s in data["sentences"]])
         return "[]"
 
     with tempfile.TemporaryDirectory() as cache:
-        check = make_checker(method, stand_in, stand_in, lambda pairs: [1.0] * len(pairs), cache, "")
+        check = make_checker(method, stand_in, lambda pairs: [1.0] * len(pairs), cache, "")
         for ex in examples:
             check(ex)
     print(f"method         {method}, model {model_id}")
@@ -312,7 +355,7 @@ def main():
     out = Path(args.out or HERE / "results" / f"{args.split}_{safe_name}_{args.method}.jsonl")
     config = {"method": args.method, "model": model_id, "split": args.split,
               "prompts": prompt_version(args.method)}
-    llm = sampler = entailment = None
+    llm = entailment = None
     if args.method == "nli":
         entailment, args.workers = baselines.load_nli(), 1
     elif args.method == "lettucedetect":
@@ -321,8 +364,6 @@ def main():
         pace = Pace(args.rpm or RPM[name.split(":")[0]])
         keys = Keys(api_keys(model_specs()[name][0]))
         llm = make_llm(name, pace, keys=keys)
-        if args.method == "selfcheck":
-            sampler = make_llm(name, pace, temperature=1, keys=keys)
     saved = {}
     if args.method == "kgvs-judge":
         # Build on finished kgvs and judge results, so all three are compared on the same outputs.
@@ -331,7 +372,7 @@ def main():
             saved[m] = {r["id"]: r for r in (read_jsonl(path) if path.exists() else [])
                         if r["config"] == {**config, "method": m, "prompts": prompt_version(m)}}
         print(", ".join(f"{len(rows)} saved {m} results" for m, rows in saved.items()))
-    check = make_checker(args.method, llm, sampler, entailment, HERE / "cache", model_id, saved)
+    check = make_checker(args.method, llm, entailment, HERE / "cache", model_id, saved)
 
     process(examples, check, out, config, args.workers)
 

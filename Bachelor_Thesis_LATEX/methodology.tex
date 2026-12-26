@@ -14,7 +14,9 @@ sampling (L1), verification against unstructured text and
 residual NLI dependence (L2), and absence of logical 
 inconsistency detection and fine-grained categorisation (L3). 
 The following sections describe how each design decision 
-maps to these limitations.
+maps to these limitations. Sections~\ref{sec:systemImpl} 
+to~\ref{sec:factual_detection} describe the original system for one fixed 
+domain. Section~\ref{sec:kgvs_extended} then extends it to any source.
 
 Following the taxonomy of \cite{garcez2023neurosymbolic}, KGVS qualifies as a 
 Type~3 neurosymbolic architecture --- termed \textit{Neuro; Symbolic} 
@@ -640,6 +642,113 @@ errors, all involving misclassification between adjacent categories,
 indicating that it is the least reliable model for this stage among the 
 candidates evaluated.
 
+\section{Extension of KGVS to Any Source}
+\label{sec:kgvs_extended}
+
+The system described so far works for one domain: its knowledge graph has to be 
+built before use, and its rules belong to credit scoring. To test KGVS on public 
+datasets, where every answer comes with its own source, the system was extended. 
+The main stages stay the same, namely extraction, canonicalization, logic check, evidence 
+retrieval and verification. Figure~\ref{fig:extended_arch} shows the extended 
+pipeline, and new or extended stages are marked. The main evaluation in 
+Chapter~\ref{chap:eval} tests this version.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{KGVS_Extended_Arch.png}
+    \caption{The extended version of KGVS. A graph is built from each source, and 
+    each fact of the answer is compared with evidence from the graph and from the 
+    source text. ``NEW'' marks stages that were added or extended.}
+    \label{fig:extended_arch}
+\end{figure}
+
+\subsection{Stages of the Extended Pipeline}
+\label{subsec:extended_stages}
+
+\begin{description}
+    \item[1. Graph construction.] A new graph is built from every source and kept in 
+    memory instead of Neo4j. An LLM reads text in parts of about 3,000 characters and may only 
+    use facts that the text states. Structured data, such as a business record, is 
+    converted by code, so that no model can add errors. Only long text fields 
+    inside it are given to the LLM. The graph is reused for all answers to the same source.
+
+    \item[2. Triple extraction.] The LLM splits the answer into single facts and 
+    keeps wrong facts as they are. A coverage check in code then searches for numbers, 
+    names and other details that no fact mentions, and the LLM is asked for them 
+    again. Every fact keeps its position in the answer, so the exact wrong words 
+    can be marked. Remarks about the text itself, such as ``the article 
+    discusses'', are set aside.
+
+    \item[3. Canonicalization.] Subjects and predicates are matched to the names used in 
+    this graph. A match is accepted only if the name exists in the graph. The match 
+    is used only to \emph{find} evidence. The judged claim is always the original one, so 
+    a wrong match cannot change its meaning.
+
+    \item[4. Logical consistency.] Facts with the same subject and predicate but 
+    different values are grouped, and the LLM decides whether they can all be true together. 
+    This stage uses only the answer. The monotonicity and tier order checks 
+    of Section~\ref{sec:logical_detection} are specific to credit scoring and are not part of it.
+
+    \item[5. Evidence retrieval.] Each fact receives evidence from the graph and from the 
+    source text. The graph is searched by subject and predicate, by subject, by object and 
+    predicate, and by object. From the text, the passages that share the most words 
+    with the fact are taken. Support from either one is enough.
+
+    \item[6. Verification.] The verification has five steps:
+    \begin{enumerate}
+        \item \emph{Domain rules (optional).} Code tests symbolic limits, such as 
+        allowed value ranges. This step is used for credit scoring and is switched off 
+        when a source has no rules.
+        \item \emph{First check.} The LLM compares each fact with its evidence, gives an 
+        explanation first and then a verdict.
+        \item \emph{Second look.} Rejected facts, and accepted facts with doubtful evidence, are 
+        checked again with more evidence.
+        \item \emph{Proof search.} For accepted facts that still lack evidence, the LLM has to point 
+        at numbered sentences of the source, so it cannot quote the answer as its own proof.
+        \item \emph{Code checks.} The evidence check tests whether the quoted evidence 
+        really exists in the source. The value check compares numbers, yes/no 
+        values and opening hours.
+    \end{enumerate}
+\end{description}
+
+\subsection{Verdicts}
+\label{subsec:extended_verdicts}
+
+Table~\ref{tab:extended_verdicts} lists the verdicts of the extended system. An answer is flagged as 
+hallucinated if at least one fact has a verdict that counts as a hallucination, 
+or if the answer contradicts itself.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Verdicts of the extended system.}
+\label{tab:extended_verdicts}
+\begin{tabular}{llc}
+\toprule
+\textbf{Verdict} & \textbf{Meaning} & \textbf{Hallucination} \\
+\midrule
+Correct         & The source supports the fact        & No \\
+Contradicted    & The source gives a different value  & Yes \\
+Fabricated Fact & The source does not contain the fact & Yes \\
+Rule Violation  & The fact breaks a domain rule       & Yes \\
+Unverifiable    & No valid decision was possible      & No \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why the Source Text Is Used as Well}
+\label{subsec:why_text}
+
+A graph that is extracted from a text never contains everything the text says. If the graph 
+were the only evidence, a correct fact that the extraction missed would be 
+called fabricated. The extended system therefore also uses the text. This weakens one 
+principle of the original design, in which triples were compared only with structured 
+evidence, and brings the ambiguity of natural language partly back. Three 
+decisions limit it: the text is always compared with one single fact and never with a 
+whole answer, the evidence must exist in the source, and numbers and yes/no values are 
+compared by code. The ablations in Section~\ref{sec:ablations} are designed to measure what the graph 
+and the text each contribute.
+
 \section{Chapter Summary}
 \label{sec:methodology_summary}
 
@@ -672,3 +781,7 @@ by the dedicated logical inconsistency detection stage
 (Section~\ref{sec:logical_detection}), which identifies Direct Conflict, Monotonicity 
 Violation, and Tier Order Violation, and by the fine-grained hallucination 
 categorisation scheme defined in Section~\ref{subsec:hallucination_categories}.
+
+Finally, Section~\ref{sec:kgvs_extended} extended the system from one fixed domain to any 
+source. The extended version builds a graph from each source, uses the source text as 
+additional evidence, and checks its verdicts a second time and with code.

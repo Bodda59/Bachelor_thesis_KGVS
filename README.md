@@ -9,7 +9,7 @@ The repository holds two versions:
 | Knowledge | One fixed credit-score graph in Neo4j | A new graph for every source, in memory |
 | Input | Credit-score questions | Any source (text or structured data) and an answer |
 | Tested on | 100 own questions, 4 LLMs | RAGTruth, a public dataset with human labels |
-| Code | [kgvs/](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/kgvs) | [KGVS_Dynamic/](Methadology/KGVS_Dynamic) |
+| Code | [kgvs/](Methadology/Pipeline/kgvs) | [KGVS_Dynamic/](Methadology/KGVS_Dynamic) |
 
 **Contents:** [Architecture](#architecture-version-2) · [What changed](#what-changed-from-version-1) · [What we compare](#what-we-compare) · [Try it](#try-it-in-the-browser) · [Running the tests](#running-the-tests) · [Version 1](#version-1-credit-scoring)
 
@@ -121,29 +121,35 @@ The main test runs every method on the **same 396 answers** of [RAGTruth](https:
 
 | Method | How it decides | Code and model | Role | Status |
 |---|---|---|---|---|
-| **KGVS** | Checks each fact against the graph and the source | Ours, Gemini 3.5 Flash-Lite | **Our system** | Running |
+| **KGVS** | Checks each fact against the graph and the source | Ours, Gemini 3.5 Flash-Lite | **Our system** | Finished |
 | **LLM as a judge** | Reads source and answer once and marks what is wrong | Ours, same Gemini model | Main baseline | Finished |
 | **RAG + NLI** | Finds passages for each sentence and tests whether they support it | Ours, public DeBERTa model | Main baseline | Finished |
 | **LettuceDetect** | Small model trained on RAGTruth, marks unsupported words | Official model | Separate table, because it was trained on this dataset | Finished |
-| **SelfCheckGPT** | Compares the answer with 20 extra answers | Original package (NLI variant) | Possible baseline | On hold |
 
 KGVS and the judge use the same LLM, so a difference between them comes from the method. Every table also shows **"flag everything"**, the result of calling every answer hallucinated.
 
 **Measures:** F1 on whole answers is the main one. Precision, recall, false alarm rate, balanced accuracy and the overlap with the marked words are also reported, with 95% intervals and corrected significance tests.
 
-**Scores of the main test are added here when KGVS has finished all 396 answers.**
+**Result of the main test (396 answers):**
 
-### The Seven Tests
+| Method | F1 | Balanced accuracy | Recall | False alarms | p against KGVS |
+|---|---:|---:|---:|---:|---:|
+| **KGVS** | **73.4** | **76.6** | 88.7 | **35.4** | |
+| LLM as a judge | 67.7 | 68.3 | **98.1** | 61.6 | 0.023 |
+| RAG + NLI | 63.8 | 64.6 | 87.4 | 58.2 | 0.001 |
+| Flag everything | 57.3 | 50.0 | 100.0 | 100.0 | 0.001 |
+
+LettuceDetect, which was trained on RAGTruth, reaches an F1 of 75.3 on the same answers (difference to KGVS not significant).
+
+### The Five Tests
 
 | Test | Question | Status |
 |---|---|---|
-| 1. RAGTruth | Does KGVS find hallucinations better than the baselines? | Running |
-| 2. Ablations | Which parts of KGVS help? | After test 1 |
-| 3. Credit scoring | What do the domain rules add? | Ready |
-| 4. Explanations | Do two people agree with KGVS's verdicts and reasons? | After test 1 |
-| 5. Trained detector | How far is KGVS from LettuceDetect? | Detector finished |
-| 6. Second LLM | Does the result hold with gpt-oss-120b? (90 answers) | Running |
-| 7. LLM with and without KGVS | Does KGVS improve the LLM? The LLM alone against the same LLM + KGVS on RAGTruth and [QAGS](https://github.com/W4ngatang/qags) (QAGS-C and QAGS-X, 474 news summaries, gain in balanced accuracy) | Ready |
+| 1. RAGTruth | Does KGVS find hallucinations better than the baselines? | Finished |
+| 2. Ablations | Which parts of KGVS help? | 5 of 7 finished |
+| 3. Explanations | Do two people agree with KGVS's verdicts and reasons? | Rating pages ready |
+| 4. Trained detector | How far is KGVS from LettuceDetect? | Finished |
+| 5. LLM with and without KGVS | Does KGVS improve the LLM? The LLM alone against the same LLM + KGVS on RAGTruth and [QAGS](https://github.com/W4ngatang/qags) (QAGS-C and QAGS-X, 474 news summaries, gain in balanced accuracy) | Ready |
 
 KGVS was developed on 20 training answers and then frozen: the test runner refuses to start if [the frozen version](Methadology/KGVS_Dynamic/frozen/frozen.json) has changed. All rules and settings are in the [test plan](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf).
 
@@ -178,8 +184,9 @@ python -m unittest                                 # offline tests, no model nee
 | File | Purpose |
 |---|---|
 | `kgvs_dynamic.py` | KGVS version 2 |
-| `baselines.py`, `trained_detector.py`, `selfcheck_original.py` | The methods it is compared with |
-| `run_ragtruth.py`, `credit.py`, `qags.py` | Run a method on RAGTruth, on the credit questions or on QAGS |
+| `baselines.py`, `trained_detector.py` | The methods it is compared with |
+| `run_ragtruth.py`, `qags.py` | Run a method on RAGTruth or on QAGS |
+| `credit.py` | The credit-score rules, an example of domain rules (used by the web app) |
 | `score.py`, `ablations.py`, `rating.py` | Results, effect of each part, human ratings |
 
 ## Version 1: Credit Scoring
@@ -187,7 +194,7 @@ python -m unittest                                 # offline tests, no model nee
 The original system of the thesis. It checks answers about credit scores against a fixed Neo4j graph.
 
 <p align="center">
-  <img src="Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/Archeticture.png" alt="KGVS version 1 architecture" width="800">
+  <img src="Methadology/Pipeline/Archeticture.png" alt="KGVS version 1 architecture" width="800">
 </p>
 
 ### 1. Domain Dataset
@@ -355,7 +362,7 @@ The evaluation files contain 100 model-answer records for each of:
 
 This creates **400 model-answer records in total**. System-level detector judgments are stored separately in [System_Detect.json](Methadology/Evaluation/System_Detect.json).
 
-The labels were made by one person, and the original answers were not saved, only their counts. These results are therefore **not used as main results** anymore. Test 3 repeats the 100 questions with saved answers, labels computed from the table, and the same baselines.
+The labels were made by one person, and the original answers were not saved, only their counts. These results are therefore **not used as main results** anymore.
 
 ## Repository Structure
 
@@ -377,7 +384,7 @@ The labels were made by one person, and the original answers were not saved, onl
 │   │   ├── LLAMA_Answer.json
 │   │   ├── Mistral_Answer.json
 │   │   └── System_Detect.json
-│   ├── LLM_Hallucination_Detection_Via_Knowledge_Augmentation/
+│   ├── Pipeline/
 │   │   ├── kgvs/                     # the system, one file per stage
 │   │   │   ├── config.py             # keys, Neo4j connection, models
 │   │   │   ├── prompts.py            # all prompts
@@ -412,25 +419,26 @@ The labels were made by one person, and the original answers were not saved, onl
 │       ├── Test_Before/
 │       ├── Second_Test/
 │       └── Third_Test/
-├── Presentation/
-└── Methadology/Thesis paper/
+├── PDFs/                             # weekly reports and drafts
+├── Bachelor_Thesis_LATEX/            # thesis source, main file main.tex
+└── Presentation/
 ```
 
 ## Key Files
 
 - [kgvs_dynamic.py](Methadology/KGVS_Dynamic/kgvs_dynamic.py) — version 2
-- [KGVS_Test_Plan.pdf](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf) — the seven tests, commands and schedule
-- [kgvs/](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/kgvs) — version 1, one file per stage
-- [01_run_one_question.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/notebooks/01_run_one_question.ipynb) — run the full pipeline on one question
-- [02_stage_by_stage.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/notebooks/02_stage_by_stage.ipynb) — run and inspect each stage
-- [Detect_Hallucination.ipynb](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/Detect_Hallucination.ipynb) — the original single notebook
+- [KGVS_Test_Plan.pdf](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf) — the five tests, commands and schedule
+- [kgvs/](Methadology/Pipeline/kgvs) — version 1, one file per stage
+- [01_run_one_question.ipynb](Methadology/Pipeline/notebooks/01_run_one_question.ipynb) — run the full pipeline on one question
+- [02_stage_by_stage.ipynb](Methadology/Pipeline/notebooks/02_stage_by_stage.ipynb) — run and inspect each stage
+- [Detect_Hallucination.ipynb](Methadology/Pipeline/Detect_Hallucination.ipynb) — the original single notebook
 - [SpecializedLoan.md](Methadology/Evaluation/SpecializedLoan.md) — credit-domain context and constraints
 - [Questions_Dataset_First.json](Methadology/Evaluation/Questions_Dataset_First.json) — 40 single-task and interpolation questions
 - [Questios_Dataset_Second.json](Methadology/Evaluation/Questios_Dataset_Second.json) — 60 combined reasoning questions
 - [System_Detect.json](Methadology/Evaluation/System_Detect.json) — system-level model detection output
 - [Evaluation.pdf](Methadology/Evaluation/Evaluation.pdf) — evaluation report
 - [Bachelor Thesis.pdf](Bachelor%20Thesis%20/Bachelor_Thesis.pdf) — thesis document
-- [Archeticture.png](Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/Archeticture.png) — architecture of version 1
+- [Archeticture.png](Methadology/Pipeline/Archeticture.png) — architecture of version 1
 
 ## Setup
 
@@ -475,7 +483,7 @@ The results in the thesis were produced with GPT-4.1, GLM-4.7, Llama 3.3 70B and
 ### 4. Run the version 1 notebook
 
 ```bash
-jupyter notebook Methadology/LLM_Hallucination_Detection_Via_Knowledge_Augmentation/notebooks/01_run_one_question.ipynb
+jupyter notebook Methadology/Pipeline/notebooks/01_run_one_question.ipynb
 ```
 
 Run the cells in order. The pipeline expects:
@@ -493,9 +501,9 @@ Run the cells in order. The pipeline expects:
 
 ## Next Steps
 
-1. Finish the main test and publish all results, also where KGVS is worse.
+1. Finish the remaining tests and publish all results, also where KGVS is worse.
 2. Compare KGVS with a similar system that checks facts one by one, such as RefChecker.
-3. Run test 7 on QAGS-C and QAGS-X.
+3. Run test 5 on QAGS-C and QAGS-X.
 4. Reduce the number of LLM requests per answer.
 
 ## Citation

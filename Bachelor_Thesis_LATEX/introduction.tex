@@ -55,11 +55,11 @@ Two supporting questions guide the investigation:
 The objective of this thesis is to design and evaluate a closed-domain 
 hallucination detection system that uses a structured knowledge graph 
 as a symbolic reference to verify LLM outputs through direct 
-triple-to-triple comparison using LLMs . Specifically, this thesis aims to 
-demonstrate that structured symbolic knowledge enables fine-grained 
-categorisation of both factual and logical hallucinations, and that 
-a symbolic verification layer significantly reduces undetected errors 
-compared to relying on the LLM alone.
+triple-to-triple comparison using LLMs, and to extend it to sources outside this 
+domain. Specifically, this thesis aims to show that structured symbolic knowledge 
+enables fine-grained categorisation of both factual and logical hallucinations, 
+and to measure on public data whether such a verification layer detects 
+hallucinations better than the LLM alone.
 
 \section{Proposed Approach: KGVS}
 \label{sec:kgvs_approach}
@@ -69,14 +69,14 @@ Verification System), a neurosymbolic hallucination detection pipeline
 that verifies LLM outputs against a structured knowledge graph. Instead of checking against unstructured reference text, relying on 
 self-consistency, or using task-specific NLI models, KGVS performs 
 direct triple-to-triple comparison by using the LLM to perform semantic 
-matching over structured evidence.. Additionally, KGVS 
+matching over structured evidence. Additionally, KGVS 
 explicitly detects logical inconsistencies between triples extracted 
 from the same LLM output and provides fine-grained categorisation of 
 the hallucinations produced, addressing both supporting questions 
 simultaneously.
 
-KGVS operates in a closed domain, and the domain chosen to evaluate 
-the system is consumer credit scoring. This domain was selected because 
+The original version of KGVS operates in a closed domain, and the domain chosen 
+for it is consumer credit scoring. This domain was selected because 
 it is a high-stakes setting with clearly formalisable rules that 
 naturally trigger LLM hallucinations, making it well-suited for 
 symbolic verification. KGVS is a five-stage pipeline that begins with 
@@ -86,10 +86,13 @@ inconsistency detection, evidence retrieval from the knowledge graph
 database, and finally factual inconsistency detection through direct 
 triple-to-triple comparison against the retrieved evidence.
 
-KGVS operates in a closed domain — a bounded subject area whose 
-facts and rules are fully enumerable and can be stored in a 
-structured knowledge base prior to deployment — where the domain 
-chosen to evaluate the system is consumer credit scoring.
+A closed domain is a bounded subject area whose facts and rules are fully 
+enumerable and can be stored in a structured knowledge base prior to 
+deployment. To make KGVS usable and testable outside such a domain, this thesis 
+also presents an extended version. It builds a knowledge graph from any given 
+source, uses the source text as additional evidence, and checks its verdicts a 
+second time and with code. This version is evaluated on public datasets with 
+human labels.
 
 \section{Contributions}
 \label{sec:contributions}
@@ -101,8 +104,11 @@ The main contributions of this thesis are as follows:
     \item We propose KGVS (Knowledge Graph Verification System), a 
     neurosymbolic closed-domain hallucination detection system that 
     verifies LLM outputs against a structured knowledge graph through 
-    direct triple-to-triple comparison, without relying on NLI models 
-    or unstructured text verification.
+    direct triple-to-triple comparison, without relying on NLI models.
+
+    \item We extend KGVS from one fixed domain to any source, by building 
+    a graph from each source, adding the source text as evidence, and 
+    checking evidence and values in code.
 
     \item We introduce a dedicated logical inconsistency detection 
     stage that identifies three types of logical contradictions between 
@@ -120,10 +126,11 @@ The main contributions of this thesis are as follows:
     comparing extracted triples directly against evidence retrieved 
     from the knowledge graph, without relying on NLI models.
 
-    \item We evaluate KGVS across four LLMs on a custom domain-specific 
-    dataset of 100 questions, demonstrating the effectiveness of 
-    structured symbolic knowledge for hallucination detection in 
-    closed-domain settings.
+    \item We evaluate the extended system on 396 answers of the public 
+    RAGTruth dataset against the same LLM as a judge, RAG with NLI, and a trained 
+    detector, with ablations, tests on two further datasets, and a human rating of the 
+    explanations. An earlier evaluation on 100 credit scoring questions with four LLMs 
+    is reported as well.
 
 \end{itemize}
 
@@ -138,12 +145,12 @@ The remainder of this thesis is organized as follows:
     
     \item Chapter~\ref{chap:Methodology} presents the design and implementation 
     of KGVS, detailing each stage of the five-stage pipeline along with 
-    the model selection experiments conducted at each stage.
+    the model selection experiments conducted at each stage, and its extension 
+    to any source.
     
-    \item Chapter~\ref{chap:eval} presents the evaluation of KGVS 
-    across four LLMs on a custom domain-specific dataset, reporting 
-    the detection results and analyzing the system performance across 
-    different hallucination types.
+    \item Chapter~\ref{chap:eval} presents the first evaluation of KGVS on credit 
+    scoring and the main evaluation of the extended system on public datasets, 
+    including the comparison with other detection methods.
     
     \item Chapter~\ref{chap:conc} summarizes the findings of this 
     thesis, discusses the limitations of the proposed system, and 

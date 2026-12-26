@@ -11,7 +11,7 @@ span F1     overlap with the marked words, in characters
 95%         resamples sources, because six answers share each source
 p           F1 difference to KGVS on the same answers (paired randomization over sources), with
             Holm's correction for comparing several methods
---tune picks the sentence threshold of selfcheck and nli on training results, never on test.
+--tune picks the sentence threshold of nli on training results, never on test.
 --open is needed for test results: open them once, after every method has finished. It also
 stops if a method lacks answers that another one has, unless --partial is given.
 --limit 22 scores only the planned sample of 396 answers, for files that hold more.

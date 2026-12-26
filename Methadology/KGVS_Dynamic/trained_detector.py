@@ -1,4 +1,4 @@
-"""Test 5: LettuceDetect, a small model trained on RAGTruth's training answers (MIT license).
+"""Test 4: LettuceDetect, a small model trained on RAGTruth's training answers (MIT license).
 
     python run_ragtruth.py --method lettucedetect --limit 22
 

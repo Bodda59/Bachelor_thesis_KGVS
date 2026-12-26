@@ -1,7 +1,8 @@
 """Test 2: which parts of KGVS matter? Computed from saved KGVS results, without any model calls.
 
     python ablations.py results/test_gemini_kgvs.jsonl --open
-    python ablations.py results/test_gemini_kgvs.jsonl --with results/test_gemini_kgvs-graph-only.jsonl --open
+    python ablations.py results/test_gemini_kgvs.jsonl --open \\
+        --with results/test_gemini_kgvs-text-only.jsonl results/test_gemini_kgvs-graph-only.jsonl
 
 KGVS saves the verdict from before each check, so a part can be taken out afterwards:
 no logic check      contradictions inside the answer are ignored
@@ -9,7 +10,8 @@ no value check      numbers, yes/no values and opening hours are not compared in
 no evidence check   accepted facts need no evidence that exists; general remarks get no exception
 no code checks      the model's verdict after the second look counts
 first check only    the model's first verdict counts: no second look, no code checks
-Working without the source text changes the model's input, so it needs its own run (--with).
+Working without the graph (text-only) or without the source text (graph-only) changes the model's
+input, so each needs its own run (--with).
 """
 import argparse
 

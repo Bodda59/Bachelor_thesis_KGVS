@@ -1,4 +1,4 @@
-"""Test 4: do people agree with KGVS's explanations?  Also: reading its mistakes.
+"""Test 3: do people agree with KGVS's explanations?  Also: reading its mistakes.
 
     python rating.py sample results/test_gemini_kgvs.jsonl      after test 1 is finished
         writes rating/rater_1.html, rating/rater_2.html (100 verdicts) and rating/mistakes.html (50 answers)

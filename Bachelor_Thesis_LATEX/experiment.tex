@@ -1,22 +1,53 @@
 \chapter{Experiment}
 \label{chap:eval}
 
-This chapter presents the evaluation of KGVS on the consumer credit scoring 
-domain. The chapter is organised as follows. Section~\ref{sec:experimentSetup} 
-describes the experiment setup, covering the dataset, evaluation metrics, and 
-the models evaluated. Section~\ref{sec:results} presents the detection results, 
-first reporting overall system performance and then analysing the distribution 
-of hallucination types produced by each model.
+This chapter evaluates KGVS in two steps. The first evaluation tests the 
+original system on consumer credit scoring with 100 questions written for this 
+thesis (Section~\ref{sec:firstEval}). It shows how the system behaves inside one 
+closed domain, but it has no competing method and its labels come from one 
+person. The main evaluation therefore tests the extended system of 
+Section~\ref{sec:kgvs_extended} on public datasets with human labels and compares 
+it with other detection methods. Section~\ref{sec:mainSetup} describes its setup, 
+Sections~\ref{sec:ragtruthResults} to~\ref{sec:humanEval} report its results, and 
+Section~\ref{sec:discussion} discusses them. Section~\ref{sec:answers-summary} 
+answers the research questions.
 
-\section{Experiment Setup}
-\label{sec:experimentSetup}
+Table~\ref{tab:eval_overview} lists the five tests of the main evaluation. 
+% TODO: remove the next sentence when no \tba is left in this chapter.
+\tbatext{Values marked TBA belong to tests that are not finished yet.}
+
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{The five tests of the main evaluation.}
+\label{tab:eval_overview}
+\begin{tabular}{@{}p{3.1cm} p{5.6cm} p{4.2cm} l@{}}
+\toprule
+\textbf{Test} & \textbf{Question} & \textbf{Data} & \textbf{Section} \\
+\midrule
+1. Comparison & Does KGVS detect hallucinations better than the baselines? 
+ & RAGTruth, 396 answers & \ref{sec:ragtruthResults} \\
+2. Ablations & Which parts of KGVS help? 
+ & The same 396 answers & \ref{sec:ablations} \\
+3. Human rating & Do people agree with the verdicts and explanations? 
+ & 100 facts, two raters & \ref{sec:humanEval} \\
+4. Trained detector & How far is KGVS from a model trained on this dataset? 
+ & The same 396 answers & \ref{subsec:trainedResults} \\
+5. With and without KGVS & Does KGVS improve the same LLM on other data? 
+ & RAGTruth, QAGS-C, QAGS-X & \ref{sec:qagsResults} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{First Evaluation: Credit Scoring}
+\label{sec:firstEval}
 
 Each of the four evaluated LLMs was prompted with every question in the 
 dataset together with the domain context. The generated outputs were then 
 manually annotated to establish ground truth hallucination labels, recording 
-the hallucination type for each triple. KGVS was subsequently run on the same 
-outputs, and its classifications were compared against the ground truth labels 
-to compute the evaluation metrics reported in Section~\ref{sec:results}.
+the hallucination type for each triple. The original version of KGVS, with its 
+fixed knowledge graph, was subsequently run on the same outputs, and its 
+classifications were compared against the ground truth labels.
 
 \subsection{Dataset}
 \label{subsec:dataset}
@@ -60,7 +91,7 @@ Mistral & 405  & 182 & 44.94\% \\
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=0.8\textwidth]{chart1.png}
+\includegraphics[width=0.8\textwidth]{Chart1.png}
 \caption{Total generated triples versus total hallucinations per model.}
 \label{fig:triples_vs_hallucinations}
 \end{figure}
@@ -114,12 +145,8 @@ undetected, while incorrectly flagging a correct triple (low Precision)
 reduces the reliability and trustworthiness of the system. The F1 score 
 balances both concerns into a single metric.
 
-The evaluation also includes a direct comparison between two conditions: 
-the LLM alone, in which hallucinations are left undetected, and the LLM 
-augmented with KGVS symbolic verification. This comparison directly answers 
-the second supporting research question — whether adding a symbolic reasoning 
-layer significantly reduces undetected errors compared to relying on the LLM 
-alone.
+The evaluation also compares two conditions: the LLM alone, whose answers are 
+not checked, and the LLM with KGVS as a check on its answers.
 
 Triples assigned an Unverifiable status are excluded from all metric 
 calculations, as they represent the system's verification boundary rather 
@@ -149,11 +176,7 @@ language model developed by Meta, offering competitive performance at a
 language model developed by Mistral AI, accessed via the Mistral dashboard 
 using the \texttt{mistral-large-latest} model identifier.
 
-\section{Results}
-This section covers the results of the system evaluation by showing the value the system add compared to using LLM alone, showing the overall system performance and precision and recall for each model and finally discussing the hallucinations types generated and detected.
-\label{sec:results}
-
-\subsection{LLM Alone vs.\ LLM with Symbolic Verification}
+\subsection{Answers Without and With a Check}
 \label{subsec:baseline_comparison}
 
 Before reporting fine-grained detection metrics, it is important to establish 
@@ -192,10 +215,8 @@ Without KGVS, 709 hallucinations across all four models would go entirely
 undetected. With KGVS, 690 of those hallucinations are correctly identified 
 and categorised, leaving only 19 undetected. This represents a detection 
 rate of 97.32\% overall, rising to 98.52\% for GLM, the best-performing 
-model. These results directly answer the second supporting research 
-question: adding a symbolic verification layer reduces undetected errors 
-from 100\% to approximately 2.7\% on average, a substantial improvement 
-that the LLM alone cannot achieve.
+model. The comparison is with no check at all. Whether KGVS is also better than 
+another way of checking is answered by the main evaluation.
 
 \subsection{System Detection Performance}
 \label{subsec:accuracy}
@@ -332,37 +353,545 @@ constraint-checking pass incorrectly flags. This is the primary driver of
 LLaMA's lower precision score and represents the main limitation of the 
 current system when processing verbose, loosely structured LLM output.
 
+\subsection{Limits of the First Evaluation}
+\label{subsec:firstLimits}
+
+The results above describe the behaviour of the system in its own domain, but 
+four limits prevent stronger conclusions:
+
+\begin{itemize}
+    \item \textbf{No competing method.} The only comparison is with answers that 
+    are not checked at all. This shows how many errors the system finds, not 
+    whether it finds them better than a simpler method.
+    \item \textbf{Own questions.} The questions, the knowledge graph and the 
+    system were made by the same author for the same domain.
+    \item \textbf{One annotator.} The labels were set by one person, so their 
+    reliability cannot be measured.
+    \item \textbf{Answers not stored.} Only the counts were kept, so other 
+    methods cannot be run on the same answers afterwards.
+\end{itemize}
+
+The main evaluation was designed to remove these limits. Its numbers must not be 
+compared with the numbers of this section: they come from another version of the 
+system, other data, and another unit. Here a single triple is counted, while the 
+main evaluation counts whole answers.
+
+\section{Setup of the Main Evaluation}
+\label{sec:mainSetup}
+
+\subsection{Datasets}
+\label{subsec:mainData}
+
+\textbf{RAGTruth}~\cite{niu2024ragtruth} is a public collection of 17,790 answers 
+written by six LLMs (GPT-3.5, GPT-4, Mistral~7B, and Llama~2 with 7, 13 and 70 
+billion parameters). Every answer comes with its source, and people marked the 
+exact words that the source contradicts or does not support. The dataset covers 
+three tasks: question answering over retrieved passages (QA), news summarization 
+(Summary), and describing a business record given as structured data (Data-to-text).
+
+From the official test split of 2,700 answers, 22 sources were drawn at random 
+with a fixed seed for each of the three tasks. All six answers to each source 
+were used, which gives $22 \times 3 \times 6 = 396$ answers. 
+Table~\ref{tab:ragtruth_sample} shows the sample. An answer counts as 
+hallucinated if people marked at least one part of it.
+
+\begin{table}[h]
+\centering
+\caption{The RAGTruth sample used in the main evaluation.}
+\label{tab:ragtruth_sample}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Task} & \textbf{Sources} & \textbf{Answers} & \textbf{Hallucinated} & \textbf{Correct} \\
+\midrule
+QA           & 22 & 132 & 33  & 99 \\
+Data-to-text & 22 & 132 & 86  & 46 \\
+Summary      & 22 & 132 & 40  & 92 \\
+\midrule
+\textbf{Total} & \textbf{66} & \textbf{396} & \textbf{159} & \textbf{237} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{QAGS}~\cite{wang2020qags} contains news summaries whose sentences were 
+each judged by three people. It has two parts: QAGS-C, with 235 summaries of 
+CNN/DailyMail articles~\cite{see2017get}, and QAGS-X, with 239 much shorter 
+summaries of XSum articles~\cite{narayan2018xsum}. The majority of the three votes 
+decides for each sentence, and a summary counts as correct only if all its 
+sentences are accepted. By this rule, 122 of 235 summaries in QAGS-C and 123 of 
+239 in QAGS-X are hallucinated. Both parts are also used by other work on 
+factual consistency~\cite{honovich2022true, gekhman2023trueteacher, 
+sansford2024grapheval}.
+
+\subsection{Compared Methods}
+\label{subsec:baselines}
+
+\begin{itemize}
+    \item \textbf{KGVS} is the extended system of 
+    Section~\ref{sec:kgvs_extended}. It uses Gemini~3.5 Flash-Lite, a model of 
+    the Gemini family~\cite{anil2023gemini}, for all its LLM steps. The 
+    optional domain rules are switched off, because these datasets have none.
+    \item \textbf{LLM as a judge}~\cite{zheng2023judging} gives the source and the 
+    answer to an LLM in one prompt and asks for every part that the source 
+    contradicts or does not support. It uses the \emph{same} model as KGVS, so a 
+    difference between the two comes from the method and not from the model. 
+    It is also the ``LLM alone'' condition of this chapter.
+    \item \textbf{RAG + NLI} searches the three best-matching source passages for 
+    each sentence of the answer and tests with an NLI model whether they support 
+    it. The model is a public DeBERTa-v3 model~\cite{he2023debertav3, 
+    laurer2024less}. A sentence is flagged if the probability that it is not 
+    supported is above 0.5. This default threshold was not tuned.
+    \item \textbf{LettuceDetect}~\cite{kovacs2025lettucedetect} is a small model 
+    trained on the 15,090 training answers of RAGTruth. KGVS and the two baselines 
+    above are not trained on this dataset, so LettuceDetect is reported 
+    separately.
+    \item \textbf{Flag everything} calls every answer hallucinated. A useful 
+    detector has to be better than this line.
+\end{itemize}
+
+\subsection{Measures and Statistics}
+\label{subsec:mainMetrics}
+
+The main measure is the F1 score of Equation~\ref{eq:f1}. In the main evaluation 
+the unit is the \emph{whole answer}: a true positive is a hallucinated answer that 
+was flagged, and a false positive is a correct answer that was flagged. Four 
+further measures are reported:
+
+\begin{itemize}
+    \item \textbf{False alarm rate:} the share of correct answers that were 
+    flagged. Lower is better.
+    \item \textbf{Balanced accuracy:} the mean of recall and the share of correct 
+    answers that were passed:
+    \begin{equation}
+        \text{Balanced accuracy} = \frac{1}{2}\left(\frac{\text{TP}}{\text{TP}+\text{FN}} 
+        + \frac{\text{TN}}{\text{TN}+\text{FP}}\right)
+        \label{eq:balanced}
+    \end{equation}
+    Flagging everything gives only 50\%, even when many answers are hallucinated.
+    \item \textbf{Span F1:} the overlap, in characters, between the words a 
+    method marked and the words people marked.
+    \item \textbf{95\% interval:} the range in which the score plausibly lies. It 
+    is computed by drawing the sources again 2,000 times at random. Whole sources 
+    are drawn, because the six answers to one source are not independent.
+\end{itemize}
+
+Differences to KGVS are tested with a paired randomization test on the same 
+answers, which also exchanges whole sources. Because several methods are compared, 
+the $p$-values are corrected with Holm's method~\cite{holm1979simple}. A 
+difference is called significant if the corrected $p$-value is below 0.05.
+
+\subsection{Test Protocol}
+\label{subsec:protocol}
+
+The prompts and checks of the extended system were improved on 20 training answers 
+of RAGTruth. The system and the baselines were then frozen, and the test program 
+refuses to run if their code has changed. No test answer was used for development.
+
+Some decisions were made during the evaluation and are stated here openly:
+
+\begin{itemize}
+    \item The plan first had 900 answers. It was reduced to 396 because of the 
+    daily request limit of the LLM service, before KGVS ran on any test answer. At 
+    that time the score of LettuceDetect on all 900 answers was already known.
+    \item The score of KGVS was looked at five times while the test was running, 
+    after 53, 58, 142, 221 and 257 answers. Neither the system nor the size 
+    of the sample was changed afterwards.
+    \item A test with a second LLM (gpt-oss-120b, 90 answers) was started and then removed after 
+    the results of the first LLM were known. At that time the judge had finished it, with an F1 of 75.0\%, 
+    and KGVS had not, so its scores were never opened. SelfCheckGPT was 
+    planned as a further baseline and removed before it ran on any test answer. All 
+    results therefore come from one LLM.
+    \item The test on QAGS was added after a first look at KGVS on RAGTruth and before the 
+    final results were known. The text-only run of the ablations was added after 
+    the final results on RAGTruth were known.
+    \item The score of the LLM alone on QAGS was opened when KGVS had finished 9 of the 474 
+    summaries. The scores of KGVS on QAGS stayed closed, and nothing was changed afterwards.
+    \item 20 of the 474 QAGS articles also appear in RAGTruth. None belongs to the 
+    20 development answers, and one belongs to the 396 test answers.
+\end{itemize}
+
+\section{Results on RAGTruth}
+\label{sec:ragtruthResults}
+
+\subsection{Comparison with the Baselines}
+\label{subsec:mainResults}
+
+Table~\ref{tab:main_results} shows the main result. KGVS reaches an F1 of 73.4\%, 
+compared with 67.7\% for the same LLM as a judge and 63.8\% for RAG + NLI. Both 
+differences are significant ($p = 0.023$ and $p = 0.001$). KGVS also has the 
+highest balanced accuracy.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Results on 396 answers of RAGTruth, in percent. BA = balanced accuracy, 
+FA = false alarm rate (lower is better). The $p$-value tests the F1 difference to 
+KGVS.}
+\label{tab:main_results}
+\begin{tabular}{@{}lrrrcrrrr@{}}
+\toprule
+\textbf{Method} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{95\% interval} 
+& \textbf{BA} & \textbf{FA} & \textbf{Span F1} & \textbf{$p$} \\
+\midrule
+KGVS             & \textbf{62.7} & 88.7 & \textbf{73.4} & 67.7--78.6 & \textbf{76.6} & \textbf{35.4} & 40.2 & -- \\
+LLM as a judge   & 51.7 & \textbf{98.1} & 67.7 & 61.7--73.1 & 68.3 & 61.6 & \textbf{41.2} & 0.023 \\
+RAG + NLI        & 50.2 & 87.4 & 63.8 & 57.7--69.3 & 64.6 & 58.2 & 17.6 & 0.001 \\
+\midrule
+Flag everything  & 40.2 & 100.0 & 57.3 & 50.8--63.2 & 50.0 & 100.0 & -- & 0.001 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The gain over the judge comes from fewer false alarms. The judge flags 146 of the 
+237 correct answers, KGVS 84. The price is a lower recall: KGVS misses 18 of the 
+159 hallucinated answers, the judge only 3. The judge is therefore the better 
+choice if no error may be missed and every flagged answer is read by a person 
+anyway. KGVS is the better choice if a flag has to be meaningful.
+
+In marking the exact wrong words, KGVS is not better than the judge (span F1 of 
+40.2\% and 41.2\%).
+
+\subsection{Results by Task}
+\label{subsec:taskResults}
+
+Table~\ref{tab:task_results} splits the result by task. These numbers rest on 132 
+answers each and were not tested for significance, so they only show a tendency.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Results by task. ``Caught'' counts the flagged hallucinated answers, 
+``FA'' the flagged correct answers (false alarms). F1 is in percent.}
+\label{tab:task_results}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{QA}} & \multicolumn{3}{c}{\textbf{Data-to-text}} & \multicolumn{3}{c}{\textbf{Summary}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-10}
+\textbf{Method} & Caught & FA & F1 & Caught & FA & F1 & Caught & FA & F1 \\
+\midrule
+KGVS            & 30/33 & 35/99 & \textbf{61.2} & 80/86 & 20/46 & \textbf{86.0} & 31/40 & 29/92 & 62.0 \\
+LLM as a judge  & 33/33 & 71/99 & 48.2 & 84/86 & 29/46 & 84.4 & 39/40 & 46/92 & \textbf{62.4} \\
+RAG + NLI       & 22/33 & 46/99 & 43.6 & 86/86 & 45/46 & 79.3 & 31/40 & 47/92 & 52.5 \\
+\midrule
+Flag everything & 33/33 & 99/99 & 40.0 & 86/86 & 46/46 & 78.9 & 40/40 & 92/92 & 46.5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The advantage of KGVS is largest for question answering, where the judge flags 71 
+of 99 correct answers and KGVS 35. For summaries both methods are equal in F1: KGVS 
+raises fewer false alarms but misses nine of 40 hallucinated summaries. RAG + NLI 
+flags 131 of the 132 data-to-text answers, which is almost the same as flagging 
+everything. An NLI model trained on sentences has difficulty with a 
+business record as its source.
+
+\subsection{Comparison with a Trained Detector}
+\label{subsec:trainedResults}
+
+Table~\ref{tab:trained_results} compares KGVS with LettuceDetect, which learned 
+from 15,090 labelled answers of this dataset. LettuceDetect reaches a slightly 
+higher F1 (75.3\% against 73.4\%), but the difference is not significant 
+($p = 0.533$). This does not prove that both are equally good, since the sample may be 
+too small to show the difference. LettuceDetect has far fewer false alarms and 
+marks the wrong words more precisely, while KGVS catches more hallucinated answers 
+(141 against 119 of 159).
+
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{KGVS and a detector trained on RAGTruth, on the same 396 answers, in 
+percent. BA = balanced accuracy, FA = false alarm rate. The last three columns 
+show F1 by task (D2T = data-to-text).}
+\label{tab:trained_results}
+\begin{tabular}{@{}lrrrcrrrrrr@{}}
+\toprule
+\textbf{Method} & \textbf{Prec.} & \textbf{Rec.} & \textbf{F1} & \textbf{95\% interval} 
+& \textbf{BA} & \textbf{FA} & \textbf{Span F1} & \textbf{QA} & \textbf{D2T} & \textbf{Sum.} \\
+\midrule
+KGVS (not trained)      & 62.7 & \textbf{88.7} & 73.4 & 67.7--78.6 & 76.6 & 35.4 & 40.2 & 61.2 & 86.0 & \textbf{62.0} \\
+LettuceDetect (trained) & \textbf{75.8} & 74.8 & \textbf{75.3} & 68.0--81.7 & \textbf{79.4} & \textbf{16.0} & \textbf{57.9} & \textbf{63.8} & \textbf{88.4} & 56.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Published Results on RAGTruth}
+\label{subsec:published}
+
+Table~\ref{tab:published} lists results that other papers report on RAGTruth. They 
+use the full test split of 2,700 answers, so they give an orientation but are not directly 
+comparable with the results on 396 answers. The best published methods are trained 
+on RAGTruth and reach a higher F1 than KGVS. KGVS therefore does not claim the best 
+result on this dataset. Its position is that of a method that needs no labelled 
+training data and gives evidence and a reason for each single fact.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{F1 on whole answers reported by other papers for the full RAGTruth test 
+split, in percent, as listed in~\cite{kovacs2025lettucedetect}.}
+\label{tab:published}
+\begin{tabular}{llr}
+\toprule
+\textbf{Method} & \textbf{Trained for the task} & \textbf{F1} \\
+\midrule
+GPT-4-turbo, one prompt~\cite{niu2024ragtruth}        & No  & 63.4 \\
+Luna~\cite{belyi2025luna}                              & Yes & 65.4 \\
+LettuceDetect, base~\cite{kovacs2025lettucedetect}     & Yes & 76.1 \\
+Fine-tuned Llama-2-13B~\cite{niu2024ragtruth}          & Yes & 78.7 \\
+LettuceDetect, large~\cite{kovacs2025lettucedetect}    & Yes & 79.2 \\
+RAG-HAT~\cite{song2024raghat}                          & Yes & 83.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Ablations: Which Parts Help?}
+\label{sec:ablations}
+
+An ablation removes one part of the system and measures the result again. If F1 
+falls, the part helps. KGVS stores its verdicts from before each check, so five 
+variants were computed from the saved results. The other two variants need a new run:
+
+\begin{itemize}
+    \item \textbf{Text only:} the verifier sees only the source text and no graph. 
+    This shows whether the graph adds anything.
+    \item \textbf{Graph only:} the verifier sees only the graph and no source 
+    text. This shows whether the text adds anything.
+\end{itemize}
+
+% TODO test 2: python ablations.py results/test_gemini_kgvs.jsonl --with
+%   results/test_gemini_kgvs-text-only.jsonl results/test_gemini_kgvs-graph-only.jsonl
+%   --open --latex table2.tex
+% The p-values of ALL rows change when the two runs are added, because Holm's
+% correction depends on the number of rows. Replace the whole table then.
+\begin{table}[h]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Ablations on the same 396 answers, in percent. BA = balanced accuracy, 
+FA = false alarm rate. The $p$-value tests the F1 difference to the full system.}
+\label{tab:ablations}
+\begin{tabular}{@{}lrrrcrrrr@{}}
+\toprule
+\textbf{Variant} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{95\% interval} 
+& \textbf{BA} & \textbf{FA} & \textbf{Span F1} & \textbf{$p$} \\
+\midrule
+Full KGVS          & 62.7 & 88.7 & 73.4 & 67.7--78.6 & 76.6 & 35.4 & 40.2 & -- \\
+\midrule
+Text only (no graph)  & \tba & \tba & \tba & \tba & \tba & \tba & \tba & \tba \\
+Graph only (no text)  & \tba & \tba & \tba & \tba & \tba & \tba & \tba & \tba \\
+\midrule
+No logic check     & 64.1 & 88.7 & 74.4 & 68.6--79.4 & 77.7 & 33.3 & 40.2 & 0.542 \\
+No value check     & 62.3 & 87.4 & 72.8 & 67.1--77.7 & 76.0 & 35.4 & 40.4 & 1.000 \\
+No evidence check  & 66.2 & 86.2 & 74.9 & 69.1--79.8 & 78.3 & 29.5 & 41.8 & 0.781 \\
+No code checks     & 65.9 & 84.9 & 74.2 & 68.5--79.0 & 77.7 & 29.5 & 42.0 & 1.000 \\
+First check only   & 58.7 & 86.8 & 70.1 & 63.4--76.0 & 72.9 & 40.9 & 36.4 & 0.362 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+None of the five computed differences in Table~\ref{tab:ablations} is significant, 
+so no single part has a proven effect on this dataset. The numbers still show 
+some tendencies:
+
+\begin{itemize}
+    \item \textbf{Repeated checking} has the largest effect. With the first check 
+    only, F1 falls from 73.4\% to 70.1\% and the false alarm rate rises from 
+    35.4\% to 40.9\%.
+    \item \textbf{The logic check} found no additional hallucinated answer here and 
+    added five false alarms. Contradictions inside one answer are apparently rare 
+    in RAGTruth. In the credit scoring domain they did occur 
+    (Table~\ref{tab:hallucination_types}).
+    \item \textbf{The evidence check} exchanges false alarms for recall. It catches 
+    four more hallucinated answers and adds 14 false alarms.
+\end{itemize}
+
+One limit applies to the computed variants: they show the effect of a part on the 
+final verdict, not how the LLM would have answered if the part had never existed.
+
+\tbatext{To be added when the two runs are finished: does the graph add anything to 
+the source text, and the source text to the graph?}
+
+\section{The LLM With and Without KGVS}
+\label{sec:qagsResults}
+
+This test asks whether KGVS improves the same LLM on more than one dataset. The LLM 
+alone is the judge, and both conditions use Gemini~3.5 Flash-Lite. The 
+evaluation of GraphEval~\cite{sansford2024grapheval} compares methods with and 
+without its graph in the same way. The measure is the gain in balanced accuracy. 
+RAGTruth covers the setting of the previous sections, while QAGS-C and QAGS-X were not 
+used in any way during development.
+
+% TODO test 5: python qags.py --score --open --latex table5.tex
+% RAGTruth: the uncorrected p-value is 0.007. The corrected value comes from the final table.
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{Balanced accuracy of the LLM alone and of the same LLM with KGVS, in percent. 
+The gain is in percentage points and computed before rounding. The average is weighted by the number of answers.}
+\label{tab:qags_results}
+\begin{tabular}{lrrrrcr}
+\toprule
+\textbf{Dataset} & \textbf{Answers} & \textbf{LLM alone} & \textbf{LLM + KGVS} 
+& \textbf{Gain} & \textbf{95\% interval} & \textbf{$p$} \\
+\midrule
+RAGTruth & 396 & 68.3 & 76.6 & +8.4 & +3.0 to +13.6 & \tba \\
+QAGS-C   & 235 & 79.1 & \tba & \tba & \tba & \tba \\
+QAGS-X   & 239 & 77.4 & \tba & \tba & \tba & \tba \\
+\midrule
+\textbf{Average} & \textbf{870} & & & \tba & \tba & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On RAGTruth, KGVS raises the balanced accuracy of the LLM from 68.3\% to 76.6\%. The 
+interval lies fully above zero. \tbatext{To be added when the runs are finished: do 
+QAGS-C and QAGS-X show the same gain?}
+
+A similar pattern was reported for another system that splits answers into single 
+claims. With GPT-4o~mini, RT4CHART~\cite{yu2026rt4chart} raises F1 from 72.7\% for the 
+LLM alone to 77.6\% on 408 RAGTruth answers with revised labels. The labels and the 
+sample differ from the ones used here, so only the direction can be compared.
+
+\section{Human Rating of the Explanations}
+\label{sec:humanEval}
+
+KGVS gives evidence and a reason for every verdict. This test asks whether people 
+find them correct. From the finished run on RAGTruth, 100 facts were drawn, 50 that 
+KGVS flagged and 50 that it accepted, with at most one fact per answer. Two raters 
+work independently and see neither the labels of RAGTruth nor each other's ratings. For 
+each fact they answer three questions:
+
+\begin{enumerate}
+    \item Is the verdict of KGVS right? (yes, no, cannot tell)
+    \item Does the evidence justify the verdict? (yes, partly, no)
+    \item What is this fact compared with the source? (supported, contradicts the 
+    source, not in the source, cannot tell)
+\end{enumerate}
+
+The agreement of the two raters is reported in percent and as Cohen's 
+kappa~\cite{cohen1960coefficient}, which corrects for agreement by chance. Because half 
+of the facts were chosen from the flagged ones, the ratings describe these two groups and 
+not the average verdict of KGVS.
+
+% TODO test 3: python rating.py score rating/rater_1.csv rating/rater_2.csv
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{Human rating of 100 facts by two raters. The columns of the raters show 
+their share of ``yes'' answers. The type of the fact has no ``yes'' answer.}
+\label{tab:human_eval}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Question} & \textbf{Rater 1} & \textbf{Rater 2} & \textbf{Agreement} & \textbf{Cohen's $\kappa$} \\
+\midrule
+Verdict is right               & \tba & \tba & \tba & \tba \\
+Evidence justifies the verdict & \tba & \tba & \tba & \tba \\
+Type of the fact               & -- & -- & \tba & \tba \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Where both raters chose the same type, KGVS had chosen it too for \tba{} of \tba{} 
+facts. \tbatext{To be added when both raters are finished: a short reading of the table.}
+
+\subsection{Error Analysis}
+\label{subsec:errors}
+
+To understand the mistakes, 50 answers that KGVS judged wrongly were drawn and are read by a 
+person, who chooses one reason for each. Table~\ref{tab:errors} shows the reasons.
+
+% TODO test 3: python rating.py mistakes rating/mistakes.csv
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{Reasons for 50 wrong decisions of KGVS.}
+\label{tab:errors}
+\begin{tabular}{lr}
+\toprule
+\textbf{Reason} & \textbf{Answers} \\
+\midrule
+Fact missed or read wrongly from the answer & \tba \\
+Evidence not found                          & \tba \\
+Evidence found but judged wrongly           & \tba \\
+A code check was wrong                      & \tba \\
+The logic check was wrong                   & \tba \\
+Stricter than the human label               & \tba \\
+Human label looks wrong                     & \tba \\
+Other                                       & \tba \\
+\midrule
+\textbf{Total} & \textbf{50} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\textbf{What the results show.} With the same LLM, checking single facts against 
+evidence gives a better F1 than asking once about the whole answer. The LLM alone is 
+too suspicious: it finds almost every hallucination but also flags most correct 
+answers. KGVS has to name a fact and compare it with evidence before it flags, 
+and it raises far fewer false alarms.
+
+\textbf{What the results do not show.} KGVS does not find more hallucinated answers than 
+the judge, it finds fewer. It is not better at marking the wrong words, and it is not 
+the best published method on RAGTruth. The ablations do not prove the value of any 
+single part. Whether the knowledge graph itself improves the result is measured by the text-only 
+variant in Section~\ref{sec:ablations}.
+
+\textbf{Cost.} KGVS needs about six to seven LLM requests per answer, the judge one. 
+RAG + NLI and LettuceDetect run on a normal computer without any request. 
+The better F1 and the explanation of every fact therefore have a price.
+
+\textbf{Validity.} The main comparison rests on 396 answers from 66 sources, so the 
+intervals are wide. All LLM steps use one model, and other models may give other 
+differences. The human labels are not perfect either: in some cases KGVS flags a detail 
+that the source does not state but that people accepted, which counts as a false alarm.
+
 \section{Summary of Research Question Answers}
 \label{sec:answers-summary}
 
-The experimental results answer each research question as follows.
+\textbf{Central research question:} \textit{How can symbolic domain knowledge be used 
+to detect logically or factually inconsistent LLM outputs?} \\
+The output is split into triples, their names are matched to a knowledge graph, 
+contradictions between the triples are searched, and each triple is compared with 
+evidence. In a closed domain with a fixed graph, this found 97.32\% of the labelled 
+hallucinations with an F1 of 91.75\% (Table~\ref{tab:f1_scores}). With a graph built from each 
+source and with the source text as additional evidence, it reached an F1 of 73.4\% on 
+RAGTruth, significantly better than the same LLM as a judge and than RAG + NLI 
+(Table~\ref{tab:main_results}).
 
-\textbf{Central research question:} \textit{How can symbolic domain knowledge be used to detect logically or factually inconsistent LLM outputs?} \\
-The system extracts triples from the LLM output, canonicalizes predicates, detects logical inconsistencies among triples, and verifies factual consistency against a structured knowledge graph using direct triple-to-triple comparison. This approach achieved a 97.32\% detection rate and a 91.75\% F1 score. (Supported by Chapter~3 (system design), Table~4.2, and Table~4.3.)
+\textbf{SQ1:} \textit{What kinds of hallucinations can be detected through constraint 
+checking against a structured symbolic knowledge base?} \\
+In the credit scoring domain, six types are distinguished: three factual (Rule Violation, 
+Fabricated Fact, Predicate Mismatch) and three logical (Direct Conflict, Monotonicity 
+Violation, Tier Order Violation), as defined in 
+Section~\ref{subsec:hallucination_categories} and counted in 
+Table~\ref{tab:hallucination_types}. Without domain rules, the extended system distinguishes facts that 
+contradict the source, facts that the source does not contain, and contradictions inside 
+the answer. The effect of the domain rules was not measured separately.
 
-\textbf{SQ1:} \textit{What kinds of hallucinations can be detected through constraint checking against a structured symbolic knowledge base?} \\
-Six distinct hallucination types are detected: three factual (Rule Violation, Fabricated Fact, Predicate Mismatch) and three logical (Direct Conflict, Monotonicity Violation, Tier Order Violation). (Supported by Section~3.1.1 and Table~4.4.)
-
-\textbf{SQ2:} \textit{Does adding a symbolic reasoning layer significantly reduce undetected errors compared to relying on the LLM alone?} \\
-Yes. Without KGVS, all 709 hallucinations go undetected; with KGVS only 19 remain undetected — a reduction of 97.32\%. Detection rates per model range from 95.60\% to 98.52\%. (Supported by Section~4.2.1 and Table~4.2.)
+\textbf{SQ2:} \textit{Does adding a symbolic reasoning layer significantly reduce 
+undetected errors compared to relying on the LLM alone?} \\
+The answer depends on what ``the LLM alone'' means. If its answers are not checked at 
+all, every error stays undetected, and KGVS finds 690 of 709 hallucinated triples in the first 
+evaluation and 141 of 159 hallucinated answers on RAGTruth. If the LLM alone is 
+asked to check the answers, the number of undetected errors does not fall: the LLM misses 
+3 hallucinated answers and KGVS 18. What KGVS reduces are false alarms, from 146 to 84 of 
+237 correct answers, and this makes the overall detection significantly better (F1 of 73.4\% against 
+67.7\%, $p = 0.023$). \tbatext{Add the result on QAGS-C and QAGS-X.}
 
 \section{Chapter Summary}
 \label{sec:eval_summary}
 
-This chapter evaluated KGVS on a custom dataset of 100 domain-specific 
-questions across four LLMs. The experiment setup was described in 
-Section~\ref{sec:experimentSetup}, covering the dataset construction, 
-evaluation metrics, and the models evaluated. Section~\ref{sec:results} 
-reported the results in three parts. First, a direct comparison between 
-the LLM alone and the LLM augmented with KGVS showed that the symbolic 
-verification layer reduces undetected hallucinations from 100\% to 
-approximately 2.7\% on average, with a detection rate of 97.32\% overall. 
-Second, the full precision, recall, and F1 analysis showed an overall F1 
-of 91.75\%, with consistently high recall across all models and precision 
-varying primarily with the verbosity of the evaluated LLM's output. Third, 
-the hallucination type breakdown identified fabricated facts as the dominant 
-hallucination type, logical inconsistencies as rare in structured output, 
-and LLaMA's verbose output style as the primary source of false positives 
-in the current system. The following chapter summarises these findings, 
-answers the central research question, and outlines directions for future 
-work.
+This chapter evaluated KGVS twice. On 100 credit scoring questions and four LLMs, the 
+original system reached an F1 of 91.75\% on single triples, but without a competing method. The main evaluation 
+tested the extended system on public data with human labels. On 396 answers 
+of RAGTruth it reached an F1 of 73.4\%, significantly better than the same LLM as a judge 
+(67.7\%) and RAG + NLI (63.8\%), mainly because of fewer false alarms. A detector trained on 
+this dataset was slightly but not significantly better (75.3\%). The five computed 
+ablations showed no significant effect of a single part. \tbatext{Add one sentence each on the 
+text-only and graph-only runs, QAGS, and the human rating.} The following chapter 
+summarises these findings, discusses the limitations, and outlines directions for future work.

@@ -13,24 +13,29 @@ external source. These approaches have a fundamental limitation: if an LLM
 consistently produces the same hallucination across multiple samples of the 
 same prompt, the system fails to flag it. Furthermore, zero-resource 
 approaches cannot verify claims that fall outside the LLM's parametric 
-knowledge. Most external knowledge-based approaches using structured representations still rely on Natural Language Inference (NLI) models for triple comparison against the knowledge source, rather than performing direct symbolic matching. This reliance on natural language inference reintroduces the ambiguity that structured knowledge representation was intended to eliminate. Additionally, most existing 
-approaches do not focus on logical inconsistency detection or provide 
+knowledge. Most external knowledge-based approaches using structured representations still rely on Natural Language Inference (NLI) models for triple comparison against the knowledge source, rather than performing direct symbolic matching. This reliance on natural language inference reintroduces the ambiguity that structured knowledge representation was intended to eliminate. Additionally, few existing 
+approaches focus on logical inconsistency detection or provide 
 fine-grained categorization of the hallucinations produced.
 
 In this work, we propose KGVS (Knowledge Graph Verification System), an 
 external knowledge-based hallucination detection system that verifies LLM 
-outputs against data stored in a knowledge graph. KGVS operates in a closed 
-domain where the domain rules and facts are stored in a knowledge graph. The 
+outputs against data stored in a knowledge graph. The original system operates in a closed 
+domain whose rules and facts are stored in a fixed graph. An extended version builds a graph from any given source and 
+uses the source text as additional evidence. The 
 system extracts triples from the LLM output and checks them for logical 
 inconsistencies by comparing triples against each other, and for factual 
 inconsistencies by comparing them against evidence retrieved from the 
 knowledge graph. The system also categorizes detected hallucinations as 
 either factually or logically inconsistent, with further fine-grained 
-subcategories for each type. KGVS was evaluated across four LLMs on a custom dataset of 100 
-domain-specific questions, collectively generating 1,819 triples. 
-The system achieved an overall F1 score of 91.75\% with a detection 
-rate of 97.32\%, showing that, within a closed-domain setting, direct triple-to-triple comparison against a structured knowledge base can effectively address the core weakness of consistency-based approaches — their inability to detect hallucinations that a model produces consistently across multiple samples. These results suggest that neurosymbolic verification is a viable and precise strategy for deploying LLMs reliably in high-stakes closed-domain applications.
+subcategories for each type. In a first evaluation on 100 self-written credit scoring 
+questions, the original system reached an F1 score of 91.75\% on single triples, but without a competing method. The 
+main evaluation therefore tests the extended system on 396 answers of the public RAGTruth dataset with human 
+labels. KGVS reaches an F1 score of 73.4\% on whole answers, significantly better than the same LLM used as a judge (67.7\%) and than 
+retrieval with an NLI model (63.8\%). The gain comes from fewer false alarms (35.4\% against 61.6\% for the judge), while the judge 
+misses fewer hallucinated answers. A detector trained on this dataset is slightly but not significantly better (75.3\%). These results 
+suggest that checking single facts against evidence makes an LLM a more precise detector without any training data, at the 
+cost of more requests per answer.
 
 \vspace{1em}
 \noindent\textbf{Keywords:} hallucination detection, large language models, 
-knowledge graphs, neurosymbolic systems, closed-domain verification
+knowledge graphs, neurosymbolic systems, fact verification, RAGTruth

@@ -65,6 +65,19 @@ LLMs; these benchmarks must be changed \cite{huang2025survey}.
 A set of benchmarks has since been introduced to evaluate how well hallucination 
 detection methods work, in this part we discuss some of the modern datasets to evaluate hallucination detection approaches.
 
+\paragraph{RAGTruth:}
+A dataset introduced by \cite{niu2024ragtruth} for hallucinations in 
+retrieval-augmented generation. It contains nearly 18,000 answers written by six LLMs for 
+question answering, summarization, and describing structured data. People marked the exact words of 
+each answer that conflict with the source or are not supported by it. RAGTruth is the main dataset of this 
+thesis, because every answer comes with its source and with human labels.
+
+\paragraph{QAGS:}
+\cite{wang2020qags} proposed to check summaries by asking questions about them and comparing the 
+answers with those from the article. For this work they collected human judgements on each sentence of 474 
+generated news summaries, from CNN/DailyMail (QAGS-C) and XSum (QAGS-X). These labels became part of 
+the TRUE collection for factual consistency \cite{honovich2022true} and are used in this thesis as a second source of test data.
+
 \paragraph{HaluEval:}
 A large-scale benchmark introduced by \cite{li2023halueval} which is a large
 collection of 35,000 generated and human-annotated samples to evaluate LLMs'
@@ -339,11 +352,35 @@ In the second stage, the original triple and its corrected counterpart are taken
 together with the initial LLM output, and the information from the original triple 
 is replaced with the corrected version in the initial LLM output.
 
-\textbf{FacTool:} A fourth method for detecting factual errors in LLM outputs is introduced in this paper \cite{chern2023factool}. It works through five stages, starting with claim extraction via an LLM. From there, FacTool generates queries for each claim to pull in evidence from external tools — search engines, code interpreters, calculators, or academic search — depending on the task at hand. Each claim is then given a binary factuality label based on how relevant the gathered evidence is, with the LLM also offering reasoning, flagging errors, and suggesting corrections for any hallucinated claims.
+\textbf{FactGraph:} Comparing graphs on both sides is not new. FactGraph 
+\cite{ribeiro2022factgraph} turns the document and its summary into graphs of their meaning and trains a model to decide 
+whether the summary is consistent with the document. Unlike KGVS, it needs training and gives no reason for each 
+single fact.
+
+\textbf{RT4CHART:} A recent system that splits an answer into single claims and checks each of them 
+against the context is RT4CHART \cite{yu2026rt4chart}. It assigns the labels entailed, 
+contradicted, or baseless and links them to the words of the answer. It is close to the extended version of KGVS, but it 
+does not build a knowledge graph.
+
+\textbf{FacTool:} Another method for detecting factual errors in LLM outputs is introduced in this paper \cite{chern2023factool}. It works through five stages, starting with claim extraction via an LLM. From there, FacTool generates queries for each claim to pull in evidence from external tools — search engines, code interpreters, calculators, or academic search — depending on the task at hand. Each claim is then given a binary factuality label based on how relevant the gathered evidence is, with the LLM also offering reasoning, flagging errors, and suggesting corrections for any hallucinated claims.
 
 
-FacTool brings an extra layer to external knowledge-based hallucination detection by combining web search with task-specific tools, though it still depends on verifying against unstructured text. The approaches discussed above all point to the same takeaway: consulting external knowledge is genuinely useful for detecting hallucinations. That said, two of these methods share a notable limitation — they check claims against unstructured text (Wikipedia), which requires natural language understanding to make the comparison work. GraphEval, despite its use of knowledge graphs, runs into a similar issue: it relies on an NLI model to check triples against unstructured contextual text rather than a structured symbolic knowledge base, meaning the ambiguity of natural language interpretation is still present. This thesis takes a different path by using a structured knowledge graph as the reference point, which makes direct triple-to-triple matching possible and sidesteps the interpretive uncertainty that comes with natural language. This distinction is at the heart of the proposed approach laid out in the next chapter.
+FacTool brings an extra layer to external knowledge-based hallucination detection by combining web search with task-specific tools, though it still depends on verifying against unstructured text. The approaches discussed above all point to the same takeaway: consulting external knowledge is genuinely useful for detecting hallucinations. That said, most of them check claims against unstructured text, which requires natural language understanding to make the comparison work. GraphEval, despite its use of a knowledge graph for the answer, relies on an NLI model to check the triples against the text. This thesis represents the reference as a knowledge graph as well. In the closed domain, triples are compared only with structured evidence. In the extended version for any source, the graph is combined with passages of the source text, because a graph extracted from a text is never complete.
 
+\subsection{LLM Judges and Trained Detectors}\label{sec:judges}
+Two further groups of methods are important as points of comparison.
+
+\textbf{LLM as a judge:} The simplest way to check an answer is to ask an LLM. \cite{zheng2023judging} studied how well LLMs can 
+judge the answers of other models and found high agreement with human preferences, but also systematic biases. For 
+hallucination detection, the judge receives the source and the answer in one prompt. On RAGTruth, one prompt with GPT-4-turbo 
+reaches an F1 of 63.4\% on whole answers \cite{niu2024ragtruth}. 
+
+\textbf{Trained detectors:} Other methods learn from labelled hallucinations. The authors of RAGTruth fine-tuned Llama-2-13B 
+on their training data and reached an F1 of 78.7\% \cite{niu2024ragtruth}. RAG-HAT \cite{song2024raghat} also trains an LLM 
+as a detector and then uses its findings to reduce hallucinations. Luna \cite{belyi2025luna} and LettuceDetect 
+\cite{kovacs2025lettucedetect} use much smaller encoder models, which makes the check cheap and fast. These methods are strong 
+on data like their training data, but they need thousands of labelled examples, and they mark words without 
+explaining what is wrong.
 
 \section{Research Gaps and Motivation}\label{sec:gaps}
 Taken together, the surveyed approaches expose three limitations that motivate 
@@ -360,33 +397,30 @@ the design of KGVS, and that KGVS directly addresses:
         directly against domain rules stored in a structured knowledge graph, 
         not against other LLM-generated samples.
 
-    \item[L2 — Verification against unstructured text.] Approaches that use 
+    \item[L2 — Verification against unstructured text.] Most approaches that use 
         external knowledge compare LLM outputs against unstructured reference 
         text, requiring natural language understanding to bridge the semantic 
         gap between the generated output and the reference~\cite{min2023factscore, 
-        chern2023factool}. Approaches that use structured knowledge do not 
-        fully escape this problem: GraphEval~\cite{sansford2024grapheval} 
-        constructs a knowledge graph but still compares extracted triples 
-        against unstructured contextual text, meaning the ambiguity of natural 
-        language interpretation is reintroduced even when the knowledge source 
-        is structured. The design that covers this is detailed in Chapter~\ref{chap:Methodology}, 
-        specifically in the evidence retrieval and factual inconsistency 
-        detection stages.
+        chern2023factool}. GraphEval~\cite{sansford2024grapheval} 
+        constructs a knowledge graph from the answer but still compares its triples 
+        with the text through an NLI model. KGVS represents the reference as a 
+        graph too. The original system compares triples only with this structured evidence. The 
+        extended system adds passages of the source text, but it compares them with 
+        one fact at a time and checks evidence and values in code. The 
+        design is detailed in Chapter~\ref{chap:Methodology}.
 
     \item[L3 — Absence of logical inconsistency detection and fine-grained 
     categorisation.]
-        No surveyed approach explicitly targets logical inconsistency as a separate category, such as contradictions between triples generated in the 
-        same response, monotonicity violations, or tier ordering violations. 
-        Furthermore, no surveyed approach categorises detected hallucinations 
-        into diagnostically distinct types. KGVS addresses both shortcomings 
-        simultaneously: it introduces a dedicated logical inconsistency 
-        detection stage covering Direct Conflict, Monotonicity Violation, 
-        and Tier Order Violation, and it provides a structured taxonomy of 
-        factual inconsistency subtypes --- Rule Violation, Predicate 
-        Mismatch, and Fabricated Fact --- enabling fine-grained diagnostic 
-        feedback on the nature of each detected error. This design is 
-        formally defined and evaluated in Chapter~\ref{chap:Methodology} 
-        and Chapter~\ref{chap:eval} respectively.
+        Few surveyed approaches treat contradictions inside one answer as a separate 
+        problem. GCA~\cite{fang2024gca} models dependencies between triples and can detect logical errors, but none of the surveyed approaches 
+        covers domain-specific orderings such as monotonicity or tier order. Categories 
+        of errors are also coarse: RefChecker~\cite{hu2024knowledge} and 
+        RT4CHART~\cite{yu2026rt4chart} separate contradicted from unsupported claims, but do not 
+        use rules of a domain. KGVS adds a dedicated logic stage covering Direct Conflict, 
+        Monotonicity Violation, and Tier Order Violation, and the factual subtypes Rule 
+        Violation, Predicate Mismatch, and Fabricated Fact. This design is 
+        defined in Chapter~\ref{chap:Methodology} and evaluated in 
+        Chapter~\ref{chap:eval}.
 \end{description}
 These three limitations collectively motivate the central design decisions of 
 KGVS, which is presented in Chapter~\ref{chap:Methodology}.
@@ -397,7 +431,7 @@ design of KGVS. Hallucination detection approaches are broadly split
 into zero-resource methods, which are fundamentally limited by their 
 reliance on LLM sampling consistency, and external knowledge-based 
 methods, which either verify against unstructured text or retain NLI 
-dependence even when structured knowledge is involved. Neither category 
-explicitly targets logical inconsistencies within a single LLM response, 
-nor provides fine-grained categorisation of detected errors. These three 
+dependence even when structured knowledge is involved. LLM judges need only one prompt but give no 
+evidence for each fact, and trained detectors need labelled data. Contradictions 
+within a single response and fine-grained categories of errors receive little attention. These 
 gaps directly shape the design decisions presented in the following chapter.

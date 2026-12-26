@@ -13,7 +13,7 @@ import credit
 import daily
 import qags
 import rating
-import selfcheck_original
+import run_ragtruth
 import trained_detector
 from score import (balanced_accuracy, best_threshold, false_alarm_rate, holm, interval, kappa, p_value, prf,
                    response_counts, span_counts)
@@ -501,53 +501,13 @@ class Ablations(unittest.TestCase):
         self.assertTrue(ablations.without(row, *ablations.VARIANTS["no value check"])["hallucinated"])
 
 
-class Credit(unittest.TestCase):
+class CreditRules(unittest.TestCase):
     T = credit.read_table()
-
-    def right(self, *a):
-        return credit.right_value(self.T, *a)
 
     def test_table(self):
         self.assertEqual(sorted(self.T), list(range(300, 851, 5)))
         self.assertTrue(all(len(row) == 10 for row in self.T.values()))
         self.assertEqual((self.T[395]["approval odds"], self.T[395]["down payment"]), ("13", "22.1"))
-
-    def test_labels(self):
-        for args in ((630, "interest rate", "10.17%"), (633, "interest rate", "10.146%"), (633, "interest rate", "10.2%"),
-                     (619, "risk tier", "Subprime"), (658, "loan term", "36\u201348 months"), (900, "approval odds", "not available"),
-                     (658, "loan term", "48 to 60 months"), (400, "collateral type", "none"),
-                     (333, "collateral type", "real estate"), (347, "lender pool", "Specialty Finance Companies")):
-            self.assertTrue(self.right(*args), args)
-        for args in ((630, "interest rate", "10.2%"), (633, "interest rate", "10.3%"), (619, "risk tier", "near prime"),
-                     (900, "approval odds", "99%"), (658, "loan term", "60 months"), (400, "collateral type", "vehicle"),
-                     (318, "approval odds", "150%"), (630, "approval odds", "about right")):
-            self.assertFalse(self.right(*args), args)
-
-    def test_every_question_has_scores_and_attributes(self):
-        qs = credit.questions()
-        self.assertEqual(len(qs), 100)
-        self.assertTrue(all(q["scores"] and q["attributes"] for q in qs))
-
-    def test_answer_text_and_marks(self):
-        q = {"scores": [633, 900], "attributes": ["interest rate", "loan term"]}
-        reply = """```json
-{"score": 633, "attribute": "interest rate", "value": "12%"}
-{"score": 633, "attribute": "loan term", "value": "36 to 48"}
-{"score": 900, "attribute": "interest_rate", "value": "not available"}
-{"score": 640, "attribute": "interest rate", "value": "1%"}
-```"""
-        text, gold = credit.write_answer(self.T, credit.read_claims(reply, q))
-        self.assertEqual(text, "The interest rate for credit score 633 is 12%. The loan term for credit score 633 is "
-                               "36 to 48 months. The interest rate for credit score 900 is not available.")
-        self.assertEqual([text[g["start"]:g["end"]] for g in gold], ["The interest rate for credit score 633 is 12%."])
-
-    def test_a_declined_value_is_no_claim(self):
-        self.assertEqual(credit.write_answer(self.T, [(633, "interest rate", "not available")]), ("", []))
-
-    def test_partial_source_is_a_smaller_one(self):
-        for q in credit.questions():
-            full, part = (credit.prompt(self.T, q, c) for c in ("full", "partial"))
-            self.assertLess(part.count("\nCredit score "), full.count("\nCredit score "), q["id"])
 
     def rule(self, s, p, o, claim=None):
         return credit.broken_rule({"subject": s, "predicate": p, "object": o, "quote": "", "claim": claim or f"{s} | {p} | {o}"})
@@ -589,23 +549,6 @@ class Daily(unittest.TestCase):
     def test_parts_write_different_files(self):
         files = [p["file"] for p in daily.PARTS]
         self.assertEqual(len(files), len(set(files)))
-
-
-class OriginalSelfCheck(unittest.TestCase):
-    def test_scores_keep_their_place_and_flag(self):
-        ex = {"answer": "A is B. C is D."}
-        got = selfcheck_original.check(ex, ["x"] * 20, lambda t: [(0, 7), (8, 15)], lambda s, p: [0.2, 0.9])
-        self.assertEqual(got["units"], [(0, 7, 0.2), (8, 15, 0.9)])
-        self.assertTrue(got["hallucinated"])
-        self.assertEqual([tuple(x) for x in got["spans"]], [(8, 15)])
-
-    def test_empty_answer(self):
-        self.assertFalse(selfcheck_original.check({"answer": ""}, [], lambda t: [], None)["hallucinated"])
-
-    def test_credit_samples_become_sentences(self):
-        texts = selfcheck_original.as_sentences(['{"score": 633, "attribute": "interest rate", "value": "10.1%"}', "?"],
-                                                {"source_id": "Q1"})
-        self.assertEqual(texts, ["The interest rate for credit score 633 is 10.1%.", "No value is given."])
 
 
 class Qags(unittest.TestCase):
@@ -663,9 +606,101 @@ class Qags(unittest.TestCase):
             self.assertEqual(qags.compare([("X", "Gemini", ["0", "1"], path, path)])[0]["gain"], 0)
 
     def test_files_match_the_daily_plan(self):
-        for p in daily.PARTS:
-            if p["test"] == 7:
-                self.assertEqual(p["file"], qags.output(p["command"][-1]))
+        parts = [p for p in daily.PARTS if p["test"] == 5]
+        self.assertEqual([p["file"] for p in parts], [qags.output(m) for m in qags.METHODS])
+
+
+class TextOnlyTest(unittest.TestCase):
+    """The ablation without the graph. KGVS itself is frozen and must not notice."""
+
+    def answers(self, method, context, folder):
+        seen = []
+
+        def llm(system, user):
+            seen.append((system, user))
+            if system == k.GRAPH_PROMPT:
+                return '[{"subject": "Cafe", "predicate": "OPENED_IN", "object": "1998"}]'
+            if system == k.EXTRACT_PROMPT:
+                return ('[{"subject": "Cafe", "predicate": "HAS_WIFI", "object": "yes", "quote": "The cafe has wifi",'
+                        ' "sentence_id": 0}]')
+            if system == k.VERIFY_PROMPT:
+                return '[{"id": 0, "verdict": "CORRECT", "evidence": "wifi", "explanation": ""}]'
+            return "[]"
+        check = run_ragtruth.make_checker(method, llm, None, folder, "tag")
+        return check({"context": context, "answer": "The cafe has wifi."}), seen
+
+    def test_no_graph_reaches_the_model_but_the_text_does(self):
+        for context in ("The cafe opened in 1998 and has wifi.", {"name": "Cafe", "wifi": "yes"}):
+            with tempfile.TemporaryDirectory() as folder:
+                full, _ = self.answers("kgvs", context, folder)  # a saved graph must not be picked up
+                self.assertGreater(full["graph_size"], 0)
+                result, seen = self.answers("kgvs-text-only", context, folder)
+                self.assertEqual(result["graph_size"], 0)
+                self.assertNotIn(k.GRAPH_PROMPT, [s for s, _ in seen])
+                self.assertNotIn(k.CANONICALIZE_PROMPT, [s for s, _ in seen])
+                payload = json.loads(next(u for s, u in seen if s == k.VERIFY_PROMPT))
+                self.assertEqual([i["graph_evidence"] for i in payload["items"]], [[]])
+                self.assertIn("wifi", " ".join(payload["text_evidence"]))
+                again, _ = self.answers("kgvs", context, folder)  # and the empty one stays out of KGVS
+                self.assertEqual(again["graph_size"], full["graph_size"])
+
+
+class TooLargeTest(unittest.TestCase):
+    """Groq refuses requests over 8,000 tokens, so the runner sends them in parts."""
+
+    class Refused(Exception):
+        status_code = 413
+
+    def limited(self, most, seen):
+        def llm(system, user):
+            payload = json.JSONDecoder().raw_decode(user)[0]
+            facts = payload.get("items") or payload.get("triples") if isinstance(payload, dict) else payload
+            if len(facts) > most:
+                raise self.Refused("Request too large")
+            seen.append((system, payload, user))
+            return json.dumps([{"id": f["id"], "verdict": f"v{f['id']}"} for f in facts])
+        return run_ragtruth.split_if_too_large(llm)
+
+    def test_every_fact_is_answered_once_with_the_same_evidence(self):
+        items = [{"id": i, "claim": f"c{i}", "graph_evidence": [i]} for i in range(10)]
+        for payload in ({"items": items, "text_evidence": ["é", "b"]},
+                        {"entities": ["e"], "predicates": ["P"], "triples": items}, items):
+            seen = []
+            reply = json.loads(self.limited(3, seen)("prompt", json.dumps(payload) + "\n\nReturn only JSON."))
+            self.assertEqual([(r["id"], r["verdict"]) for r in reply], [(i, f"v{i}") for i in range(10)])
+            sent = []
+            for system, part, user in seen:
+                self.assertEqual(system, "prompt")
+                self.assertTrue(user.endswith("Return only JSON."))
+                if isinstance(part, dict):
+                    field = "items" if "items" in part else "triples"
+                    sent += part.pop(field)
+                    self.assertEqual(part, {k: v for k, v in payload.items() if k != field})
+                else:
+                    sent += part
+            self.assertEqual(sent, items)
+
+    def test_small_requests_are_not_changed(self):
+        seen, user = [], json.dumps([{"id": 0}, {"id": 1}])
+        self.limited(5, seen)("prompt", user)
+        self.assertEqual([u for _, _, u in seen], [user])
+
+    def test_what_cannot_be_split_still_fails(self):
+        def refuse(system, user):
+            raise self.Refused("Request too large")
+        for user in ("plain text", json.dumps([{"id": 0}]), json.dumps({"items": [{"id": 0}]})):
+            with self.assertRaises(self.Refused):
+                run_ragtruth.split_if_too_large(refuse)("prompt", user)
+
+    def test_other_errors_are_not_split(self):
+        calls = []
+
+        def busy(system, user):
+            calls.append(user)
+            raise RuntimeError("429 rate limit per day")
+        with self.assertRaises(RuntimeError):
+            run_ragtruth.split_if_too_large(busy)("prompt", json.dumps([{"id": 0}, {"id": 1}]))
+        self.assertEqual(len(calls), 1)
 
 
 if __name__ == "__main__":

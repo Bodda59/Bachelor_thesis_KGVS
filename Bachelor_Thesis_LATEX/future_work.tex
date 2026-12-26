@@ -1,7 +1,7 @@
 \chapter{Conclusion and Future Work}
 \label{chap:conc}
 
-This chapter brings the thesis to a close by reflecting on the contributions of the proposed framework and outlining directions for continued research. Section~\ref{sec:conc} summarizes the design and evaluation of KGVS, highlighting the key findings from the experimental results. Section \ref{sec:limitations} discuss the limitations of this thesis. Section~\ref{sec:future} then discusses potential extensions to the system, covering areas such as open-domain adaptation, improved canonicalization, and automatic hallucination correction.
+This chapter brings the thesis to a close by reflecting on the contributions of the proposed framework and outlining directions for continued research. Section~\ref{sec:conc} summarizes the design and evaluation of KGVS, highlighting the key findings from the experimental results. Section~\ref{sec:limitations} discusses the limitations of this thesis. Section~\ref{sec:future} then discusses potential extensions to the system, covering areas such as further datasets and models, lower cost, and automatic hallucination correction.
 
 
 
@@ -19,130 +19,97 @@ canonicalizes the predicates, checks for logical inconsistencies, retrieves
 relevant evidence from the knowledge graph, and finally flags factual 
 inconsistencies by comparing the extracted triples directly against that evidence using LLMs.
 
-This directly addresses the main research question: \textit{How can symbolic 
+An extended version removes the restriction to one closed domain: it builds a graph from 
+each source, uses the source text as additional evidence, and checks its verdicts again 
+and with code.
+
+The main research question was: \textit{How can symbolic 
 domain knowledge be used to detect logically or factually inconsistent LLM 
-outputs?} The experimental results demonstrate that a structured knowledge graph, 
-when used as a symbolic reference for direct triple-to-triple comparison, enables 
-reliable detection of both hallucination types across four LLMs of varying 
-architecture and output style. Verifying triples against a static knowledge graph 
-eliminated the dependency on repeated LLM sampling, deterministic Cypher queries 
-removed the need for NLI-based comparison, and the dedicated logical inconsistency 
-stage captured contradiction types that no existing approach had explicitly 
-targeted. These design decisions proved effective in practice: the system 
-maintained consistently high recall across all four models, while precision varied 
-primarily with the verbosity of the evaluated model's output, identifying 
-structured output compliance as a practical deployment consideration.
+outputs?} The thesis answers it with a pipeline that compares single facts with evidence. In 
+the credit scoring domain, the original system found 97.32\% of the labelled 
+hallucinations with an F1 of 91.75\%, although without a competing method. In the main 
+evaluation on 396 answers of the public RAGTruth dataset, the extended system reached an F1 
+of 73.4\%, significantly better than the same LLM as a judge (67.7\%) and than RAG with 
+NLI (63.8\%).
 
-The two supporting questions are addressed as follows. SQ1 asked what kinds of 
+SQ1 asked what kinds of 
 hallucinations can be detected through constraint checking against a structured 
-symbolic knowledge base. The evaluation identified three categories of factual 
-inconsistency --- Rule Violation, Fabricated Fact, and Predicate Mismatch --- and 
-three categories of logical inconsistency --- Direct Conflict, Monotonicity 
-Violation, and Tier Order Violation. SQ2 asked whether adding a symbolic 
+symbolic knowledge base. In the closed domain, three categories of factual 
+inconsistency (Rule Violation, Fabricated Fact, and Predicate Mismatch) and 
+three categories of logical inconsistency (Direct Conflict, Monotonicity 
+Violation, and Tier Order Violation) were identified. SQ2 asked whether adding a symbolic 
 reasoning layer significantly reduces undetected errors compared to relying on the 
-LLM alone. Without KGVS, all 709 hallucinations across the four models go 
-entirely undetected. With KGVS, 690 of these are correctly identified and 
-categorised, reducing the number of undetected hallucinations from 709 to 19 --- 
-a reduction of 97.32\%. This margin is consistent across all four models, with 
-per-model detection rates ranging from 95.60\% to 98.52\%, confirming that the 
-symbolic verification layer provides substantial and measurable improvement over 
-unaided LLM generation.
+LLM alone. Compared with answers that nobody checks, it does. Compared with the 
+same LLM asked to check the answers, it does not: KGVS missed 18 of 159 hallucinated answers on 
+RAGTruth and the LLM alone only 3. The benefit of KGVS lies in fewer false alarms, 84 instead 
+of 146 on 237 correct answers, which makes its overall detection significantly 
+better. \tbatext{Add the result on QAGS-C and QAGS-X.}
 
-Much of this strong performance is primarily attributable to two factors operating 
-in combination: the controlled, closed-domain setting and the use of structured 
-output prompting, which together keep triple extraction consistent and make 
-symbolic verification practically feasible. Taken together, these findings make a 
-solid case for symbolic verification as a viable strategy for catching LLM 
-hallucinations in specialized domains, and they open the door for future work 
-applying knowledge graph-based verification to settings that are broader, messier, 
-and more demanding.
+These findings support checking single facts against evidence as a way 
+to make an LLM a more precise detector without any training data. They do not show that 
+KGVS is the best detector: a small model trained on RAGTruth reached a slightly higher F1 on the 
+same answers (75.3\%, not significant), and larger trained models report higher values. What KGVS adds is a 
+verdict, evidence and a reason for every fact.
 
 
 \section{Limitations}\label{sec:limitations}
-While KGVS demonstrates strong performance in closed-domain hallucination 
-detection, several limitations of the current system should be acknowledged.
+Several limitations of the system and its evaluation should be acknowledged.
 
-The system assumes perfect triple extraction; extraction errors propagate through the pipeline and may cause correct answers to be misclassified, this may cause wrong detection of triples that are correct or flagging wrong category for the triple.
+\textbf{Extraction errors.} The system depends on correct triple extraction. A fact that is missed or 
+read wrongly can cause a wrong verdict. The coverage check of the extended system reduces 
+this problem but does not remove it.
 
-The evaluation was conducted on a single domain, consumer credit scoring, using 
-a custom dataset of 100 questions constructed by the same author. While the 
-dataset achieves full combinatorial coverage of the domain's relationship types, 
-the quantitative results --- the 91.75\% F1 score and 97.32\% detection rate --- 
-are specific to this domain and this dataset. Whether these figures generalize 
-to other closed domains with different rule structures and knowledge graph schema
-remains an open question that the current evaluation cannot answer.
+\textbf{One LLM.} All LLM steps of the main evaluation use one model. The results may differ 
+with other models.
 
-Ground truth hallucination labels were established manually by annotating 1,819 
-triples across four LLMs without a second annotator or an inter-rater agreement 
-measurement. This means the evaluation rests on the judgment of a single 
-annotator, which introduces the possibility of labeling bias that cannot be 
-quantified from the current results alone.
+\textbf{Size and data.} The main comparison uses 396 answers from 66 sources of one 
+dataset, so the intervals are wide and small differences cannot be shown. The human labels also contain 
+borderline cases, in which KGVS is stricter than the annotators.
 
-The system's precision is sensitive to the verbosity of the evaluated LLM's 
-output. As demonstrated by LLaMA's precision of 79.70\% compared to GPT's 
-95.00\%, models that generate unstructured additional text alongside their 
-structured answers produce triples that cannot be matched against the schema, 
-leading to a higher rate of false positives. The current system does not include 
-any preprocessing step to filter such unstructured output before triple 
-extraction, which limits its reliability when applied to models that do not 
-strictly follow structured output instructions.
+\textbf{Unproven parts.} None of the five computed ablations showed a significant effect. The 
+logic check found no additional hallucinated answer on RAGTruth. The effect of the 
+domain rules was not measured separately. \tbatext{Add the result of the text-only and graph-only runs.}
 
-The logical inconsistency detection stage currently covers three types of logical 
-contradictions: Direct Conflict, Monotonicity Violation, and Tier Order 
-Violation. Additional logical patterns, such as transitivity violations or 
-cardinality constraints, are not detected by the current system. This means the 
-reported detection rates reflect only the hallucination types that KGVS is 
-designed to identify, and the system would miss logical errors that fall outside 
-these three categories.
+\textbf{Cost.} KGVS needs about six to seven LLM requests per answer, while a judge needs one.
 
-Finally, triples whose predicates cannot be matched to any relationship type in 
-the knowledge graph schema are classified as Unverifiable and excluded from all 
-metric calculations. While this is a principled decision that prevents the system 
-from making unfounded judgments, it also means that any hallucination expressed 
-through an unknown predicate goes undetected. The proportion of such triples 
-depends on how completely the knowledge graph schema covers the domain's 
-vocabulary, which varies across deployment settings.
+\textbf{Missed errors.} KGVS misses more hallucinated answers than the same LLM as a judge. In 
+settings where no error may be missed, the judge is the safer choice.
+
+\textbf{First evaluation.} The credit scoring results rest on 100 questions written by the 
+author, on labels by a single annotator, and on no competing method. The precision there also depended on how strictly the 
+evaluated LLM followed the output format, with 79.70\% for LLaMA and 95.00\% for GPT. 
+Triples with an unknown predicate were excluded as Unverifiable, so hallucinations 
+expressed through them are not counted.
+
+\textbf{Logical patterns.} Only the described types of contradictions are covered. Other 
+patterns, such as transitivity violations or cardinality constraints, are not detected.
 
 
 \section{Future work}\label{sec:future}
-While KGVS demonstrates strong performance in closed-domain hallucination 
-detection, several directions can be explored to extend and improve the system.
+Several directions can extend and improve the system.
 
-The current system is designed for closed-domain settings and requires a 
-complete knowledge graph covering the target domain. Extending KGVS to 
-open-domain settings by integrating large-scale knowledge graphs such as 
-Wikidata or DBpedia would allow the system to verify LLM outputs across 
-a broader range of topics and domains.
+\textbf{More models and data.} The comparison should be repeated with further LLMs and with 
+datasets from other fields, such as medicine or law, to test how general the results are.
 
-The current canonicalization stage labels triples as unverifiable when their 
-predicates cannot be matched to the knowledge graph schema. Incorporating 
-embedding-based semantic similarity matching during canonicalization could 
-reduce unverifiable labels and allow the system to make more definitive 
-judgments on triples whose predicates are semantically close but not 
-exactly matched to the schema.
+\textbf{Comparison with similar systems.} RefChecker~\cite{hu2024knowledge} and 
+RT4CHART~\cite{yu2026rt4chart} also check an answer claim by claim. A comparison on the same answers and 
+with the same LLM would show what the knowledge graph adds.
 
-LLAMA's lower precision revealed that unstructured additional output generated 
-by LLMs increases false positives by producing triples that cannot be matched 
-against the schema. Future work can explore output formatting constraints or 
-preprocessing steps that reduce unstructured triple extraction noise and 
-improve precision for models that do not strictly follow structured output 
-instructions.
+\textbf{Combination with a judge.} The judge misses few errors and KGVS raises few false alarms. A judge could 
+check every answer first, and KGVS only the ones it flags. This could also reduce the cost.
 
-The current evaluation was conducted on a single domain. Evaluating KGVS 
-across multiple closed domains with different rule structures and knowledge 
-graph schema would provide stronger evidence for the generalizability of 
-the symbolic verification approach and identify domain-specific challenges 
-that may require adaptation of the pipeline.
+\textbf{Fewer requests.} Several stages could be combined in one request or given to a small 
+trained model.
 
-The logical inconsistency detection stage currently covers three types of 
-logical contradictions. Extending this stage to cover additional logical 
-patterns, such as transitivity violations or cardinality constraints, would 
-improve the completeness of the logical verification component and capture 
-a wider range of LLM reasoning errors.
+\textbf{Domain rules.} The rules should be tested in domains where they matter, such as 
+finance, with labels from several annotators and stored answers.
 
-GraphCorrect~\cite{sansford2024grapheval}: demonstrated that hallucination 
-detection and correction can be combined in a single pipeline. Extending 
-KGVS to include an automatic correction stage that uses the evidence 
-already retrieved from the knowledge graph during detection to repair 
-hallucinated triples would make the system more practical for real-world 
-deployment where correction is as important as detection.
+\textbf{More logical patterns.} The logic check could cover transitivity 
+violations and cardinality constraints.
+
+\textbf{External knowledge graphs.} Large graphs such as Wikidata or DBpedia could be used 
+to check facts for which no source is given.
+
+\textbf{Correction.} GraphCorrect~\cite{sansford2024grapheval} demonstrated that hallucination 
+detection and correction can be combined in a single pipeline. KGVS already has the 
+evidence for each flagged fact and could use it to repair the answer.

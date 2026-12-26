@@ -1,4 +1,4 @@
-"""Test 7: does KGVS improve the LLM? The LLM alone against the same LLM with KGVS.
+"""Test 5: does KGVS improve the LLM? The LLM alone against the same LLM with KGVS.
 
     python qags.py --method judge        Gemini alone on 474 summaries (one prompt per summary)
     python qags.py --method kgvs         Gemini + KGVS on the same summaries
@@ -7,7 +7,7 @@
 
 Data: QAGS-C and QAGS-X (Wang et al. 2020, github.com/W4ngatang/qags), three votes per sentence.
 A summary is correct only if the majority accepts every sentence.
-"Alone" is the judge of baselines.py. The RAGTruth rows use the finished results of tests 1 and 6.
+"Alone" is the judge of baselines.py. The RAGTruth row uses the finished results of test 1.
 """
 import argparse
 import random
@@ -100,14 +100,12 @@ def p_value(pairs, n=2000):
 
 
 def planned():
-    """(dataset, LLM, wanted ids, file alone, file with KGVS). The last row is not in the average."""
+    """(dataset, LLM, wanted ids, file alone, file with KGVS)."""
     ragtruth = HERE / "data" / "ragtruth"
     ids = {d: [e["id"] for e in load_qags() if e["task"] == d] for d in FILES}
     rows = [("RAGTruth", "Gemini", [e["id"] for e in load_ragtruth(ragtruth, "test", 22)],
              RESULTS / "test_gemini_judge.jsonl", RESULTS / "test_gemini_kgvs.jsonl")]
-    rows += [(d, "Gemini", ids[d], output("judge"), output("kgvs")) for d in FILES]
-    return rows + [("RAGTruth", "gpt-oss-120b", [e["id"] for e in load_ragtruth(ragtruth, "test", 5)],
-                    RESULTS / "test_groq_judge.jsonl", RESULTS / "test_groq_kgvs.jsonl")]
+    return rows + [(d, "Gemini", ids[d], output("judge"), output("kgvs")) for d in FILES]
 
 
 def compare(plan):
@@ -152,7 +150,7 @@ def score(latex=None, plan=None):
     print("\nBalanced accuracy (%), 50 = guessing\n")
     for row in [head, *table]:
         print("  ".join(c.ljust(w) if i < 2 else c.rjust(w) for i, (c, w) in enumerate(zip(row, widths))))
-    mean, span = average([r for r in rows if r["llm"] == "Gemini"])
+    mean, span = average(rows)
     print(f"\nAverage gain with Gemini, weighted by answers: {signed(mean)} ({' to '.join(map(signed, span))})")
     print("p uses Holm's correction for the rows of this table.")
     if latex:

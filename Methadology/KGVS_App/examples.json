@@ -165,11 +165,408 @@
  {
   "title": "Museum",
   "source": "The Harbour Museum opened in 1998 in the old customs house of Port Ellery. It shows 340 model ships and the original lamp of the town's first lighthouse. Entry is free on Fridays. On all other days a ticket costs 8 euros. The museum is closed on Mondays.",
-  "answer": "The Harbour Museum opened in 1989 in the old customs house of Port Ellery. It shows 340 model ships. Entry is free on Fridays, and visitors can enjoy a rooftop café."
+  "answer": "The Harbour Museum opened in 1989 in the old customs house of Port Ellery. It shows 340 model ships. Entry is free on Fridays, and visitors can enjoy a rooftop café.",
+  "result": {
+   "answer": "The Harbour Museum opened in 1989 in the old customs house of Port Ellery. It shows 340 model ships. Entry is free on Fridays, and visitors can enjoy a rooftop café.",
+   "hallucinated": true,
+   "facts": [
+    {
+     "claim": [
+      "The Harbour Museum",
+      "OPENED",
+      "1989"
+     ],
+     "quote": "opened in 1989",
+     "start": 19,
+     "end": 33,
+     "verdict": "CONTRADICTED",
+     "wrong": true,
+     "reason": "Value check: the source gives OPENED_IN_YEAR = 1998.",
+     "evidence": [
+      "the source gives OPENED_IN_YEAR = 1998"
+     ],
+     "places": [
+      [
+       29,
+       33
+      ]
+     ],
+     "graph": [
+      0
+     ],
+     "first": "CONTRADICTED",
+     "by": "value check"
+    },
+    {
+     "claim": [
+      "The Harbour Museum",
+      "LOCATED_IN",
+      "the old customs house of Port Ellery"
+     ],
+     "quote": "in the old customs house of Port Ellery",
+     "start": 34,
+     "end": 73,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The evidence states the museum is located in the old customs house of Port Ellery, matching the claim.",
+     "evidence": [
+      "in the old customs house of Port Ellery"
+     ],
+     "places": [
+      [
+       34,
+       73
+      ]
+     ],
+     "graph": [
+      1
+     ],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "The Harbour Museum",
+      "SHOWS",
+      "340 model ships"
+     ],
+     "quote": "shows 340 model ships",
+     "start": 78,
+     "end": 99,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The evidence confirms the museum shows 340 model ships.",
+     "evidence": [
+      "340 model ships"
+     ],
+     "places": [
+      [
+       84,
+       99
+      ]
+     ],
+     "graph": [
+      2,
+      3
+     ],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "Entry",
+      "IS_FREE",
+      "on Fridays"
+     ],
+     "quote": "is free on Fridays",
+     "start": 107,
+     "end": 125,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The text evidence states that entry is free on Fridays, matching the claim.",
+     "evidence": [
+      "Entry is free on Fridays"
+     ],
+     "places": [
+      [
+       154,
+       178
+      ]
+     ],
+     "graph": [],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "Visitors",
+      "CAN_ENJOY",
+      "a rooftop café"
+     ],
+     "quote": "can enjoy a rooftop café",
+     "start": 140,
+     "end": 164,
+     "verdict": "FABRICATED_FACT",
+     "wrong": true,
+     "reason": "The source does not mention a rooftop café; the detail is absent.",
+     "evidence": [],
+     "places": [],
+     "graph": [],
+     "first": "FABRICATED_FACT",
+     "by": null
+    }
+   ],
+   "conflicts": [],
+   "skipped": 0,
+   "graph": [
+    {
+     "subject": "The Harbour Museum",
+     "predicate": "OPENED_IN_YEAR",
+     "object": "1998"
+    },
+    {
+     "subject": "The Harbour Museum",
+     "predicate": "LOCATED_IN",
+     "object": "old customs house of Port Ellery"
+    },
+    {
+     "subject": "The Harbour Museum",
+     "predicate": "SHOWS",
+     "object": "340 model ships"
+    },
+    {
+     "subject": "The Harbour Museum",
+     "predicate": "SHOWS",
+     "object": "original lamp of the town's first lighthouse"
+    },
+    {
+     "subject": "The Harbour Museum",
+     "predicate": "FREE_ENTRY_ON_DAY",
+     "object": "Fridays"
+    },
+    {
+     "subject": "The Harbour Museum",
+     "predicate": "TICKET_COST",
+     "object": "8 euros"
+    },
+    {
+     "subject": "The Harbour Museum",
+     "predicate": "CLOSED_ON_DAY",
+     "object": "Mondays"
+    }
+   ],
+   "requests": 5,
+   "stages": [
+    "graph",
+    "extract",
+    "match",
+    "verify",
+    "second"
+   ],
+   "model": "nvidia/nemotron-3.5-lightning:free"
+  }
  },
  {
   "title": "Restaurant record",
   "source": "{\n \"name\": \"Casa Lumen\",\n \"city\": \"Tampa\",\n \"stars\": 4.5,\n \"categories\": \"Spanish, Tapas\",\n \"attributes\": {\"WiFi\": \"no\", \"OutdoorSeating\": true, \"RestaurantsReservations\": null},\n \"hours\": {\"Friday\": \"17:0-23:0\", \"Saturday\": \"12:0-23:0\"}\n}",
-  "answer": "Casa Lumen is a Spanish tapas restaurant in Tampa with 4.5 stars. It has outdoor seating and free WiFi. On Fridays it is open from 5 PM to 11 PM."
+  "answer": "Casa Lumen is a Spanish tapas restaurant in Tampa with 4.5 stars. It has outdoor seating and free WiFi. On Fridays it is open from 5 PM to 11 PM.",
+  "result": {
+   "answer": "Casa Lumen is a Spanish tapas restaurant in Tampa with 4.5 stars. It has outdoor seating and free WiFi. On Fridays it is open from 5 PM to 11 PM.",
+   "hallucinated": true,
+   "facts": [
+    {
+     "claim": [
+      "Casa Lumen",
+      "IS_A",
+      "Spanish tapas restaurant"
+     ],
+     "quote": "is a Spanish tapas restaurant",
+     "start": 11,
+     "end": 40,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The graph evidence shows Casa Lumen's categories are Spanish and Tapas, directly supporting it is a Spanish tapas restaurant.",
+     "evidence": [
+      "Spanish, Tapas"
+     ],
+     "places": [
+      [
+       74,
+       88
+      ]
+     ],
+     "graph": [
+      3
+     ],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "Casa Lumen",
+      "LOCATED_IN",
+      "Tampa"
+     ],
+     "quote": "in Tampa",
+     "start": 41,
+     "end": 49,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The graph evidence explicitly states Casa Lumen's city is Tampa, confirming the location claim.",
+     "evidence": [
+      "Tampa"
+     ],
+     "places": [
+      [
+       35,
+       40
+      ]
+     ],
+     "graph": [],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "Casa Lumen",
+      "HAS_RATING",
+      "4.5 stars"
+     ],
+     "quote": "with 4.5 stars",
+     "start": 50,
+     "end": 64,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The graph evidence directly assigns a STARS predicate of \"4.5\" to Casa Lumen, matching the rating claim.",
+     "evidence": [
+      "4.5"
+     ],
+     "places": [
+      [
+       53,
+       56
+      ]
+     ],
+     "graph": [
+      2
+     ],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "Casa Lumen",
+      "HAS_OUTDOOR_SEATING",
+      "outdoor seating"
+     ],
+     "quote": "has outdoor seating",
+     "start": 69,
+     "end": 88,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The graph evidence shows ATTRIBUTES_OUTDOORSEATING is True, directly confirming outdoor seating.",
+     "evidence": [
+      "True"
+     ],
+     "places": [
+      [
+       139,
+       143
+      ]
+     ],
+     "graph": [
+      5
+     ],
+     "first": null,
+     "by": null
+    },
+    {
+     "claim": [
+      "Casa Lumen",
+      "HAS_FREE_WIFI",
+      "free WiFi"
+     ],
+     "quote": "free WiFi",
+     "start": 93,
+     "end": 102,
+     "verdict": "CONTRADICTED",
+     "wrong": true,
+     "reason": "Value check: the source gives ATTRIBUTES_WIFI = no.",
+     "evidence": [
+      "the source gives ATTRIBUTES_WIFI = no"
+     ],
+     "places": [],
+     "graph": [
+      4
+     ],
+     "first": "CONTRADICTED",
+     "by": "value check"
+    },
+    {
+     "claim": [
+      "Casa Lumen",
+      "HOURS_ON_FRIDAYS",
+      "5 PM to 11 PM"
+     ],
+     "quote": "On Fridays it is open from 5 PM to 11 PM",
+     "start": 104,
+     "end": 144,
+     "verdict": "CORRECT",
+     "wrong": false,
+     "reason": "The graph evidence gives HOURS_FRIDAY as \"17:0-23:0\", which corresponds to 5 PM to 11 PM, matching the claim.",
+     "evidence": [
+      "17:0-23:0"
+     ],
+     "places": [
+      [
+       201,
+       210
+      ]
+     ],
+     "graph": [
+      7
+     ],
+     "first": null,
+     "by": null
+    }
+   ],
+   "conflicts": [],
+   "skipped": 0,
+   "graph": [
+    {
+     "subject": "Casa Lumen",
+     "predicate": "NAME",
+     "object": "Casa Lumen"
+    },
+    {
+     "subject": "Casa Lumen",
+     "predicate": "CITY",
+     "object": "Tampa"
+    },
+    {
+     "subject": "Casa Lumen",
+     "predicate": "STARS",
+     "object": "4.5"
+    },
+    {
+     "subject": "Casa Lumen",
+     "predicate": "CATEGORIES",
+     "object": "Spanish, Tapas"
+    },
+    {
+     "subject": "Casa Lumen",
+     "predicate": "ATTRIBUTES_WIFI",
+     "object": "no"
+    },
+    {
+     "subject": "Casa Lumen",
+     "predicate": "ATTRIBUTES_OUTDOORSEATING",
+     "object": "True"
+    },
+    {
+     "subject": "Casa Lumen",
+     "predicate": "ATTRIBUTES_RESTAURANTSRESERVATIONS",
+     "object": "not specified"
+    },
+    {
+     "subject": "Casa Lumen",
+     "predicate": "HOURS_FRIDAY",
+     "object": "17:0-23:0"
+    },
+    {
+     "subject": "Casa Lumen",
+     "predicate": "HOURS_SATURDAY",
+     "object": "12:0-23:0"
+    }
+   ],
+   "requests": 4,
+   "stages": [
+    "extract",
+    "match",
+    "verify",
+    "second"
+   ],
+   "model": "nvidia/nemotron-3.5-lightning:free"
+  }
  }
 ]
