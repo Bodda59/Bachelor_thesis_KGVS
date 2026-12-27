@@ -2,28 +2,29 @@
 
 **KGVS** detects hallucinations in answers written by Large Language Models (LLMs). It splits an answer into single facts, compares each fact with a knowledge graph and the source text, applies symbolic checks, and gives **evidence and a reason for every fact**.
 
-The repository holds two versions:
+The repository holds three versions:
 
-| | Version 1: credit scoring | Version 2: KGVS for any source |
-|---|---|---|
-| Knowledge | One fixed credit-score graph in Neo4j | A new graph for every source, in memory |
-| Input | Credit-score questions | Any source (text or structured data) and an answer |
-| Tested on | 100 own questions, 4 LLMs | RAGTruth, a public dataset with human labels |
-| Code | [kgvs/](Methadology/Pipeline/kgvs) | [KGVS_Dynamic/](Methadology/KGVS_Dynamic) |
+| | Original system | KGVS 1 | KGVS 2 |
+|---|---|---|---|
+| Knowledge | One fixed credit-score graph in Neo4j | A new graph for every source, in memory | Same as KGVS 1 |
+| Input | Credit-score questions | Any source (text or structured data) and an answer | Same as KGVS 1 |
+| Main idea | Check facts against a domain graph | Check facts against graph and source text | An LLM judge points to doubtful places, KGVS verifies them |
+| Tested on | 100 own questions, 4 LLMs | RAGTruth and QAGS, public datasets with human labels | In development, no final results yet |
+| Code | [kgvs/](Methadology/Pipeline/kgvs) | [kgvs_dynamic.py](Methadology/KGVS_Dynamic/kgvs_dynamic.py) | [kgvs_v2.py](Methadology/KGVS_Dynamic/kgvs_v2.py) |
 
-**Contents:** [Architecture](#architecture-version-2) · [What changed](#what-changed-from-version-1) · [What we compare](#what-we-compare) · [Try it](#try-it-in-the-browser) · [Running the tests](#running-the-tests) · [Version 1](#version-1-credit-scoring)
+**Contents:** [Architecture](#architecture-kgvs-1) · [What changed](#what-changed-from-the-original-system) · [What we compare](#what-we-compare) · [Results of KGVS 1](#results-of-kgvs-1) · [Limitations found](#limitations-found-in-kgvs-1) · [KGVS 2](#kgvs-2-enhancements) · [Try it](#try-it-in-the-browser) · [Running the tests](#running-the-tests) · [Original system](#original-system-credit-scoring)
 
 ## Research Objective
 
 LLM hallucinations are hard to detect when an answer is fluent and plausible but contains small factual errors. KGVS uses a **structured verification pipeline** instead of one confidence score, so a person can follow why an answer was flagged.
 
-## Architecture (Version 2)
+## Architecture (KGVS 1)
 
 <p align="center">
-  <img src="Methadology/KGVS_Dynamic/docs/KGVS_Architecture.png" alt="KGVS version 2: the source becomes a graph, the answer is split into facts, and each fact is matched, checked for contradictions, compared with evidence and verified in five steps" width="850">
+  <img src="Methadology/KGVS_Dynamic/docs/KGVS_Architecture.png" alt="KGVS 1: the source becomes a graph, the answer is split into facts, and each fact is matched, checked for contradictions, compared with evidence and verified in five steps" width="850">
 </p>
 
-The main stages of version 1 are still there: extraction, canonicalization, logic check, evidence and verification. **NEW** marks stages that were added or extended. The code is in [kgvs_dynamic.py](Methadology/KGVS_Dynamic/kgvs_dynamic.py).
+The main stages of the original system are still there: extraction, canonicalization, logic check, evidence and verification. **NEW** marks stages that were added or extended. The code is in [kgvs_dynamic.py](Methadology/KGVS_Dynamic/kgvs_dynamic.py).
 
 ### 1. Build the graph
 
@@ -50,7 +51,7 @@ Subjects and predicates are matched to the names used in this graph, with **HIGH
 
 ### 4. Logical consistency
 
-Facts with the same subject and predicate but different values are grouped, and the LLM decides whether they can all be true together. Several opening days can; two birth dates cannot. This stage uses only the answer, not the source. The monotonicity and tier-order checks of version 1 are specific to credit scoring and are not part of it.
+Facts with the same subject and predicate but different values are grouped, and the LLM decides whether they can all be true together. Several opening days can; two birth dates cannot. This stage uses only the answer, not the source. The monotonicity and tier-order checks of the original system are specific to credit scoring and are not part of it.
 
 ### 5. Evidence retrieval
 
@@ -97,9 +98,9 @@ An answer is flagged if **at least one fact** counts as a hallucination, or if t
 
 The answer is flagged, and "offers free WiFi" is marked.
 
-## What Changed from Version 1
+## What Changed from the Original System
 
-| Problem in version 1 | Enhancement in version 2 |
+| Problem in the original system | Enhancement in KGVS 1 |
 |---|---|
 | One fixed graph, so it worked for one domain only | A graph is built from each source |
 | Only the graph counted as evidence | Graph **and** source text |
@@ -111,9 +112,7 @@ The answer is flagged, and "offers free WiFi" is marked.
 | No position of the error | The wrong words are marked in the answer |
 | Rules tied to credit scoring | Rules are an optional add-on for any domain |
 
-**The cost:** version 2 needs about 6 to 7 LLM requests per answer, while an LLM judge needs one.
-
-**Known limits:** KGVS can be stricter than human labels, can mix up who did what in long texts, and depends on how well facts are extracted.
+**The cost:** KGVS 1 needs about 6 to 7 LLM requests per answer, while an LLM judge needs one.
 
 ## What We Compare
 
@@ -121,7 +120,7 @@ The main test runs every method on the **same 396 answers** of [RAGTruth](https:
 
 | Method | How it decides | Code and model | Role | Status |
 |---|---|---|---|---|
-| **KGVS** | Checks each fact against the graph and the source | Ours, Gemini 3.5 Flash-Lite | **Our system** | Finished |
+| **KGVS 1** | Checks each fact against the graph and the source | Ours, Gemini 3.5 Flash-Lite | **Our system** | Finished |
 | **LLM as a judge** | Reads source and answer once and marks what is wrong | Ours, same Gemini model | Main baseline | Finished |
 | **RAG + NLI** | Finds passages for each sentence and tests whether they support it | Ours, public DeBERTa model | Main baseline | Finished |
 | **LettuceDetect** | Small model trained on RAGTruth, marks unsupported words | Official model | Separate table, because it was trained on this dataset | Finished |
@@ -130,32 +129,97 @@ KGVS and the judge use the same LLM, so a difference between them comes from the
 
 **Measures:** F1 on whole answers is the main one. Precision, recall, false alarm rate, balanced accuracy and the overlap with the marked words are also reported, with 95% intervals and corrected significance tests.
 
-**Result of the main test (396 answers):**
-
-| Method | F1 | Balanced accuracy | Recall | False alarms | p against KGVS |
-|---|---:|---:|---:|---:|---:|
-| **KGVS** | **73.4** | **76.6** | 88.7 | **35.4** | |
-| LLM as a judge | 67.7 | 68.3 | **98.1** | 61.6 | 0.023 |
-| RAG + NLI | 63.8 | 64.6 | 87.4 | 58.2 | 0.001 |
-| Flag everything | 57.3 | 50.0 | 100.0 | 100.0 | 0.001 |
-
-LettuceDetect, which was trained on RAGTruth, reaches an F1 of 75.3 on the same answers (difference to KGVS not significant).
-
-### The Five Tests
+### The Five Tests of KGVS 1
 
 | Test | Question | Status |
 |---|---|---|
 | 1. RAGTruth | Does KGVS find hallucinations better than the baselines? | Finished |
 | 2. Ablations | Which parts of KGVS help? | 5 of 7 finished |
-| 3. Explanations | Do two people agree with KGVS's verdicts and reasons? | Rating pages ready |
+| 3. Explanations | Do two people agree with KGVS's verdicts and reasons? | Not started, rating pages ready |
 | 4. Trained detector | How far is KGVS from LettuceDetect? | Finished |
-| 5. LLM with and without KGVS | Does KGVS improve the LLM? The LLM alone against the same LLM + KGVS on RAGTruth and [QAGS](https://github.com/W4ngatang/qags) (QAGS-C and QAGS-X, 474 news summaries, gain in balanced accuracy) | Ready |
+| 5. LLM with and without KGVS | Does KGVS improve the LLM? The LLM alone against the same LLM + KGVS on RAGTruth and [QAGS](https://github.com/W4ngatang/qags) (QAGS-C and QAGS-X, 474 news summaries, gain in balanced accuracy) | Finished |
 
-KGVS was developed on 20 training answers and then frozen: the test runner refuses to start if [the frozen version](Methadology/KGVS_Dynamic/frozen/frozen.json) has changed. All rules and settings are in the [test plan](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf).
+KGVS 1 was developed on 20 training answers and then frozen: the test runner refuses to start if [the frozen version](Methadology/KGVS_Dynamic/frozen/frozen.json) has changed. All rules and settings are in the [test plan](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf).
+
+## Results of KGVS 1
+
+All numbers are percentages for whole answers.
+
+**Test 1: RAGTruth, 396 answers (159 hallucinated, 237 correct)**
+
+| Method | F1 | Balanced accuracy | Precision | Recall | False alarms | p against KGVS 1 |
+|---|---:|---:|---:|---:|---:|---:|
+| **KGVS 1** | **73.4** | **76.6** | **62.7** | 88.7 | **35.4** | |
+| LLM as a judge | 67.7 | 68.3 | 51.7 | **98.1** | 61.6 | 0.023 |
+| RAG + NLI | 63.8 | 64.6 | 50.2 | 87.4 | 58.2 | 0.001 |
+| Flag everything | 57.3 | 50.0 | 40.2 | 100.0 | 100.0 | 0.001 |
+
+**Test 4: a detector trained on RAGTruth.** LettuceDetect reaches an F1 of 75.3 and a balanced accuracy of 79.4 on the same answers. The difference in F1 to KGVS 1 is not significant (p = 0.533).
+
+**Test 5: the same LLM alone and with KGVS 1, in balanced accuracy**
+
+| Dataset | Answers | LLM alone | LLM + KGVS 1 | Gain | 95% interval | p |
+|---|---:|---:|---:|---:|---:|---:|
+| RAGTruth | 396 | 68.3 | **76.6** | **+8.4** | +3.0 to +13.6 | 0.021 |
+| QAGS-C | 235 | **79.1** | 72.8 | -6.3 | -12.5 to +0.3 | 0.216 |
+| QAGS-X | 239 | **77.4** | 72.1 | -5.3 | -11.3 to +0.6 | 0.216 |
+| Average | 870 | | | +0.7 | -2.5 to +3.9 | |
+
+**What this shows**
+
+- KGVS 1 raises fewer false alarms than the same LLM alone on all three datasets.
+- It is significantly better than the LLM alone on RAGTruth.
+- **It does not improve the LLM on QAGS.** The drop there is not significant, and the average gain over all 870 answers is close to zero.
+- Test 2 is not finished. None of the five finished ablations showed a significant effect, so the value of single parts, including the graph, is not proven yet.
+
+## Limitations Found in KGVS 1
+
+The two methods make opposite errors:
+
+| | LLM as a judge | KGVS 1 |
+|---|---:|---:|
+| Hallucinations missed, RAGTruth | **3 of 159** | 18 of 159 |
+| Hallucinations missed, QAGS | **19 of 245** | 119 of 245 |
+| False alarms, RAGTruth | 146 of 237 | **84 of 237** |
+| False alarms, QAGS | 82 of 229 | **15 of 229** |
+
+For every wrong decision, the saved verdicts were used to find the stage that caused it:
+
+| Limitation | Evidence |
+|---|---|
+| **1. Too many false alarms on long answers** | 84 of 237 correct RAGTruth answers were flagged. The judge doubted the same place in only 37 of them, but in 131 of the 141 correct detections |
+| **2. Errors are accepted** | In 99 of the 119 missed QAGS summaries, no fact was ever rejected. In 7 of 24 that were read, the explanation or its evidence showed the mismatch, but the verdict was `CORRECT` |
+| **3. Doubts of the judge are not used** | The judge flagged 101 of the 119 missed summaries. In 97 of them, KGVS 1 had accepted a fact at the doubted place |
+| **4. Contradictions inside an answer are often not errors** | On RAGTruth, when only the logic check flagged an answer, it was wrong in 6 cases and right in 3. On QAGS it was right in 3 of 4, so this change may also cost some correct detections |
+
+Other limits: KGVS 1 needs 6 to 7 LLM requests per answer, all results come from one LLM, and it is sometimes stricter than the human labels.
+
+## KGVS 2: Enhancements
+
+KGVS 2 combines both strengths: **the judge finds doubtful places, and KGVS verifies them against evidence.** Each change answers one limitation above.
+
+<p align="center">
+  <img src="Methadology/Pipeline/Archeticture_V3.png" alt="KGVS 2: an LLM judge lists doubtful places, KGVS checks the facts against graph and source text, checks doubted facts again, and flags an answer only if KGVS rejects a fact that the judge doubts" width="800">
+</p>
+
+| Limitation | KGVS 1 | Change in KGVS 2 |
+|---|---|---|
+| **1. False alarms** | One rejected fact flags the answer | A rejected fact counts only if the judge doubts the same place |
+| **2. Errors accepted** | The first check sees the fact and a short quote | It sees the whole sentence and must name any mismatch. A fact with a mismatch cannot be `CORRECT` |
+| **3. Doubts not used** | An accepted fact stays accepted | Accepted facts that the judge doubts are checked again. If there is no fact at a doubted place, one is added |
+| **4. Contradictions** | A contradiction flags the answer directly | It counts only if the source rejects one of its facts |
+
+Triple extraction was not changed, because in only 4 of the 101 summaries there was no fact at the doubted place.
+
+**Status: in development, no final results yet.** The changes were chosen after looking at errors on RAGTruth and QAGS. A comparison on those answers shows what the changes do, but it is not an independent test. For that, 198 RAGTruth test answers that no version has seen are kept aside.
+
+**Known limit of the design:** an error that the judge does not see cannot be flagged, unless it breaks a domain rule.
+
+Reasons, tests and commands are in [KGVS_V2.md](Methadology/KGVS_Dynamic/docs/KGVS_V2.md).
 
 ## Try It in the Browser
 
-A small web app runs KGVS on your own texts. Paste a source and an answer, or ask a question about the source and let the model answer it first. The page shows each pipeline stage as it runs, marks the problems in the answer and shows the evidence for every fact.
+A small web app runs KGVS 1 on your own texts. Paste a source and an answer, or ask a question about the source and let the model answer it first. The page shows each pipeline stage as it runs, marks the problems in the answer and shows the evidence for every fact.
 
 ```bash
 cd Methadology/KGVS_App
@@ -183,18 +247,19 @@ python -m unittest                                 # offline tests, no model nee
 
 | File | Purpose |
 |---|---|
-| `kgvs_dynamic.py` | KGVS version 2 |
+| `kgvs_dynamic.py` | KGVS 1 (frozen) |
+| `kgvs_v2.py` | KGVS 2 and its tests |
 | `baselines.py`, `trained_detector.py` | The methods it is compared with |
 | `run_ragtruth.py`, `qags.py` | Run a method on RAGTruth or on QAGS |
 | `credit.py` | The credit-score rules, an example of domain rules (used by the web app) |
 | `score.py`, `ablations.py`, `rating.py` | Results, effect of each part, human ratings |
 
-## Version 1: Credit Scoring
+## Original System: Credit Scoring
 
-The original system of the thesis. It checks answers about credit scores against a fixed Neo4j graph.
+The first system of the thesis. It checks answers about credit scores against a fixed Neo4j graph.
 
 <p align="center">
-  <img src="Methadology/Pipeline/Archeticture_V1.png" alt="KGVS version 1 architecture" width="800">
+  <img src="Methadology/Pipeline/Archeticture_V1.png" alt="Architecture of the original credit-scoring system" width="800">
 </p>
 
 ### 1. Domain Dataset
@@ -341,7 +406,7 @@ The pipeline produces a structured JSON state for each answer and generates a PD
 - Final per-triple verification verdicts
 - A human-readable legend for each classification
 
-### Evaluation of Version 1
+### Evaluation of the Original System
 
 The repository contains two experimental question datasets:
 
@@ -402,11 +467,14 @@ The labels were made by one person, and the original answers were not saved, onl
 │   │   │   ├── 01_run_one_question.ipynb
 │   │   │   └── 02_stage_by_stage.ipynb
 │   │   ├── Detect_Hallucination.ipynb  # original single notebook
-│   │   ├── Archeticture_V1.png
+│   │   ├── Archeticture_V1.png       # original system
+│   │   ├── Archeticture_V2.png       # KGVS 1
+│   │   ├── Archeticture_V3.png       # KGVS 2
 │   │   └── Reports_EX/
 │   ├── llm_models.py                 # models from .env, shared by both systems
-│   ├── KGVS_Dynamic/                 # KGVS version 2 and all tests
-│   │   ├── kgvs_dynamic.py           # the pipeline
+│   ├── KGVS_Dynamic/                 # KGVS 1, KGVS 2 and all tests
+│   │   ├── kgvs_dynamic.py           # KGVS 1
+│   │   ├── kgvs_v2.py                # KGVS 2
 │   │   ├── baselines.py              # judge, RAG + NLI
 │   │   ├── daily.py                  # runs the tests day by day, shows progress
 │   │   ├── score.py                  # results and statistics
@@ -426,9 +494,11 @@ The labels were made by one person, and the original answers were not saved, onl
 
 ## Key Files
 
-- [kgvs_dynamic.py](Methadology/KGVS_Dynamic/kgvs_dynamic.py) — version 2
+- [kgvs_dynamic.py](Methadology/KGVS_Dynamic/kgvs_dynamic.py) — KGVS 1
+- [kgvs_v2.py](Methadology/KGVS_Dynamic/kgvs_v2.py) — KGVS 2
+- [KGVS_V2.md](Methadology/KGVS_Dynamic/docs/KGVS_V2.md) — reasons for KGVS 2 and its tests
 - [KGVS_Test_Plan.pdf](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf) — the five tests, commands and schedule
-- [kgvs/](Methadology/Pipeline/kgvs) — version 1, one file per stage
+- [kgvs/](Methadology/Pipeline/kgvs) — original system, one file per stage
 - [01_run_one_question.ipynb](Methadology/Pipeline/notebooks/01_run_one_question.ipynb) — run the full pipeline on one question
 - [02_stage_by_stage.ipynb](Methadology/Pipeline/notebooks/02_stage_by_stage.ipynb) — run and inspect each stage
 - [Detect_Hallucination.ipynb](Methadology/Pipeline/Detect_Hallucination.ipynb) — the original single notebook
@@ -438,7 +508,7 @@ The labels were made by one person, and the original answers were not saved, onl
 - [System_Detect.json](Methadology/Evaluation/System_Detect.json) — system-level model detection output
 - [Evaluation.pdf](Methadology/Evaluation/Evaluation.pdf) — evaluation report
 - [Bachelor Thesis.pdf](Bachelor%20Thesis%20/Bachelor_Thesis.pdf) — thesis document
-- [Archeticture_V1.png](Methadology/Pipeline/Archeticture_V1.png) — architecture of version 1
+- Architecture images: [original system](Methadology/Pipeline/Archeticture_V1.png), [KGVS 1](Methadology/Pipeline/Archeticture_V2.png), [KGVS 2](Methadology/Pipeline/Archeticture_V3.png)
 
 ## Setup
 
@@ -450,9 +520,9 @@ source .venv/bin/activate
 pip install python-dotenv openai neo4j langgraph langchain-core langchain-ollama langchain-openai langchain-google-genai langchain-groq langchain-mistralai pydantic reportlab jupyter
 ```
 
-The local baselines of version 2 also need `torch transformers sentencepiece`.
+The local baselines also need `torch transformers sentencepiece`.
 
-### 2. Start Neo4j (version 1 only)
+### 2. Start Neo4j (original system only)
 
 Start a local or remote Neo4j instance and ensure the credit-score knowledge graph is loaded.
 
@@ -480,7 +550,7 @@ The results in the thesis were produced with GPT-4.1, GLM-4.7, Llama 3.3 70B and
 
 `Methadology/llm_models.py` connects to the models.
 
-### 4. Run the version 1 notebook
+### 4. Run the notebook of the original system
 
 ```bash
 jupyter notebook Methadology/Pipeline/notebooks/01_run_one_question.ipynb
@@ -492,18 +562,18 @@ Run the cells in order. The pipeline expects:
 2. API credentials for configured hosted models
 3. The knowledge graph and its relationship constraints
 
-## Limitations
+## General Limitations
 
 - A verdict is only as good as the source and the extracted facts.
 - `UNVERIFIABLE` means that no decision was possible. It does not prove that a claim is false.
-- The main test covers one public dataset, 396 answers and mainly one LLM.
+- KGVS 1 was tested on 870 answers from two public datasets, with one LLM.
 - The credit-score table is the thesis's own. Its values should be reviewed by an expert before real use.
 
 ## Next Steps
 
-1. Finish the remaining tests and publish all results, also where KGVS is worse.
+1. Finish tests 2 and 3 of KGVS 1 and publish all results, also where KGVS is worse.
 2. Compare KGVS with a similar system that checks facts one by one, such as RefChecker.
-3. Run test 5 on QAGS-C and QAGS-X.
+3. Finish the development of KGVS 2, freeze it, and test it on answers that no version has seen.
 4. Reduce the number of LLM requests per answer.
 
 ## Citation
