@@ -43,7 +43,8 @@ LLM alone. Compared with answers that nobody checks, it does. Compared with the
 same LLM asked to check the answers, it does not: KGVS missed 18 of 159 hallucinated answers on 
 RAGTruth and the LLM alone only 3. The benefit of KGVS lies in fewer false alarms, 84 instead 
 of 146 on 237 correct answers, which makes its overall detection significantly 
-better. \tbatext{Add the result on QAGS-C and QAGS-X.}
+better there. This gain did not carry over to the short news summaries of QAGS: KGVS again raised fewer 
+false alarms, but it found only about half of the hallucinated summaries, and the overall detection did not improve.
 
 These findings support checking single facts against evidence as a way 
 to make an LLM a more precise detector without any training data. They do not show that 
@@ -72,7 +73,8 @@ domain rules was not measured separately. \tbatext{Add the result of the text-on
 
 \textbf{Cost.} KGVS needs about six to seven LLM requests per answer, while a judge needs one.
 
-\textbf{Missed errors.} KGVS misses more hallucinated answers than the same LLM as a judge. In 
+\textbf{Missed errors.} KGVS misses more hallucinated answers than the same LLM as a judge. On the 
+short summaries of QAGS it missed about half of them, and in some of these cases the verdict was too lenient. In 
 settings where no error may be missed, the judge is the safer choice.
 
 \textbf{First evaluation.} The credit scoring results rest on 100 questions written by the 
@@ -88,15 +90,15 @@ patterns, such as transitivity violations or cardinality constraints, are not de
 \section{Future work}\label{sec:future}
 Several directions can extend and improve the system.
 
+\textbf{An independent test of KGVS 2.} Section~\ref{sec:kgvs2} presents a revised version whose design is based on 
+the errors of the first one. It should be tested on RAGTruth answers that no version has seen and on a further dataset.
+
 \textbf{More models and data.} The comparison should be repeated with further LLMs and with 
 datasets from other fields, such as medicine or law, to test how general the results are.
 
 \textbf{Comparison with similar systems.} RefChecker~\cite{hu2024knowledge} and 
 RT4CHART~\cite{yu2026rt4chart} also check an answer claim by claim. A comparison on the same answers and 
 with the same LLM would show what the knowledge graph adds.
-
-\textbf{Combination with a judge.} The judge misses few errors and KGVS raises few false alarms. A judge could 
-check every answer first, and KGVS only the ones it flags. This could also reduce the cost.
 
 \textbf{Fewer requests.} Several stages could be combined in one request or given to a small 
 trained model.

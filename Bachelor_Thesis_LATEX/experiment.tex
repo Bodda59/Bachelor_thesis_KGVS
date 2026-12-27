@@ -8,7 +8,8 @@ closed domain, but it has no competing method and its labels come from one
 person. The main evaluation therefore tests the extended system of 
 Section~\ref{sec:kgvs_extended} on public datasets with human labels and compares 
 it with other detection methods. Section~\ref{sec:mainSetup} describes its setup, 
-Sections~\ref{sec:ragtruthResults} to~\ref{sec:humanEval} report its results, and 
+Sections~\ref{sec:ragtruthResults} to~\ref{sec:humanEval} report its results, 
+Section~\ref{sec:kgvs2} presents a revised version based on them, and 
 Section~\ref{sec:discussion} discusses them. Section~\ref{sec:answers-summary} 
 answers the research questions.
 
@@ -504,7 +505,8 @@ Some decisions were made during the evaluation and are stated here openly:
     final results were known. The text-only run of the ablations was added after 
     the final results on RAGTruth were known.
     \item The score of the LLM alone on QAGS was opened when KGVS had finished 9 of the 474 
-    summaries. The scores of KGVS on QAGS stayed closed, and nothing was changed afterwards.
+    summaries, and the score of KGVS was looked at after 86 summaries, all from QAGS-C, after 447, and after 473. Nothing 
+    was changed in this version afterwards. KGVS 2 (Section~\ref{sec:kgvs2}) was designed after all results on RAGTruth and QAGS were known.
     \item 20 of the 474 QAGS articles also appear in RAGTruth. None belongs to the 
     20 development answers, and one belongs to the 396 test answers.
 \end{itemize}
@@ -723,33 +725,50 @@ without its graph in the same way. The measure is the gain in balanced accuracy.
 RAGTruth covers the setting of the previous sections, while QAGS-C and QAGS-X were not 
 used in any way during development.
 
-% TODO test 5: python qags.py --score --open --latex table5.tex
-% RAGTruth: the uncorrected p-value is 0.007. The corrected value comes from the final table.
 \begin{table}[h]
 \centering
 \footnotesize
 \caption{Balanced accuracy of the LLM alone and of the same LLM with KGVS, in percent. 
-The gain is in percentage points and computed before rounding. The average is weighted by the number of answers.}
+The gain is in percentage points and computed before rounding. The $p$-values are corrected with Holm's method for the three rows. The average is weighted by the number of answers.}
 \label{tab:qags_results}
 \begin{tabular}{lrrrrcr}
 \toprule
 \textbf{Dataset} & \textbf{Answers} & \textbf{LLM alone} & \textbf{LLM + KGVS} 
 & \textbf{Gain} & \textbf{95\% interval} & \textbf{$p$} \\
 \midrule
-RAGTruth & 396 & 68.3 & 76.6 & +8.4 & +3.0 to +13.6 & \tba \\
-QAGS-C   & 235 & 79.1 & \tba & \tba & \tba & \tba \\
-QAGS-X   & 239 & 77.4 & \tba & \tba & \tba & \tba \\
+RAGTruth & 396 & 68.3 & 76.6 & +8.4 & +3.0 to +13.6 & 0.021 \\
+QAGS-C   & 235 & 79.1 & 72.8 & $-$6.3 & $-$12.5 to +0.3 & 0.216 \\
+QAGS-X   & 239 & 77.4 & 72.1 & $-$5.3 & $-$11.3 to +0.6 & 0.216 \\
 \midrule
-\textbf{Average} & \textbf{870} & & & \tba & \tba & \\
+\textbf{Average} & \textbf{870} & & & +0.7 & $-$2.5 to +3.9 & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 On RAGTruth, KGVS raises the balanced accuracy of the LLM from 68.3\% to 76.6\%. The 
-interval lies fully above zero. \tbatext{To be added when the runs are finished: do 
-QAGS-C and QAGS-X show the same gain?}
+interval lies fully above zero ($p = 0.021$). This gain does not appear on QAGS. On both parts the 
+balanced accuracy with KGVS is lower than that of the LLM alone, although neither difference is 
+significant ($p = 0.216$). Over all 870 answers, the average gain is close to zero and its interval 
+includes zero.
 
-A similar pattern was reported for another system that splits answers into single 
+The two kinds of errors explain the difference. On QAGS, KGVS again raises far fewer false alarms: 6 
+instead of 39 on the 113 correct summaries of QAGS-C, and 9 instead of 43 on the 116 of QAGS-X. 
+But it finds only about half of the hallucinated summaries: 62 of 122 on QAGS-C and 64 of 123 on 
+QAGS-X, while the LLM alone finds 113 on each part. On RAGTruth, KGVS found 141 of 159. 
+
+Two reasons are possible, but they were not tested. First, the LLM alone raises fewer false alarms on QAGS (about 
+36\%) than on RAGTruth (61.6\%), so there is less for KGVS to correct. Second, the summaries are short. 
+A long answer often contains several errors, and finding one of them is enough to flag it, while a 
+short summary may offer only one chance. The results by task on RAGTruth point in the same direction, 
+because KGVS brought no gain on summaries there either. 
+
+A random sample of 24 of the missed summaries, 12 from each part, was read after the scores were known. In 7 of them, the 
+explanation of KGVS itself names a mismatch or cites evidence against the fact, but the verdict 
+is still ``correct''. In 5, the error was lost when the summary was split into triples or names were matched. In 4, 
+the rejected sentence was joined wrongly or hard to understand, although its single facts are in the source. The 
+other 8 were borderline or had no clear cause. This was one informal reading and not a rating.
+
+A pattern similar to the one on RAGTruth was reported for another system that splits answers into single 
 claims. With GPT-4o~mini, RT4CHART~\cite{yu2026rt4chart} raises F1 from 72.7\% for the 
 LLM alone to 77.6\% on 408 RAGTruth answers with revised labels. The labels and the 
 sample differ from the ones used here, so only the direction can be compared.
@@ -826,6 +845,89 @@ Other                                       & \tba \\
 \end{tabular}
 \end{table}
 
+\section{KGVS 2: A Revised Version}
+\label{sec:kgvs2}
+
+The results so far show where KGVS fails. This section uses them to revise the system. All results in the 
+previous sections belong to the first version, which was not changed.
+
+\subsection{Reasons for the Changes}
+\label{subsec:kgvs2Reasons}
+
+The LLM judge and KGVS make opposite errors. On RAGTruth, the judge misses 3 of 159 hallucinated answers but flags 146 
+of 237 correct ones. KGVS misses 18 and flags 84. On QAGS, KGVS flags only 15 of 229 correct summaries but 
+misses 119 of 245 hallucinated ones. For every wrong decision, the saved verdicts were used to find the stage that caused it. 
+Table~\ref{tab:kgvs2_reasons} lists the four problems found and the change made for each.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{The four changes in KGVS 2 and the results of the first version that led to them.}
+\label{tab:kgvs2_reasons}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}p{4.0cm}@{}}
+\toprule
+\textbf{Problem} & \textbf{Result of the first version} & \textbf{Change} \\
+\midrule
+Too many false alarms & RAGTruth: the judge doubted the same place in 37 of the 84 false alarms, but in 131 of 
+the 141 correct detections & 1. A rejected fact counts only if the judge doubts the same place \\
+\addlinespace
+Errors are accepted & QAGS: in 99 of the 119 missed summaries, no fact was ever rejected. In 7 of 24 that were read, 
+the explanation or its evidence showed the mismatch & 2. The first check sees the whole sentence and must name any 
+mismatch. A fact with a mismatch cannot be accepted \\
+\addlinespace
+Doubts are not used & QAGS: the judge flagged 101 of the 119 missed summaries. In 97 of them, KGVS had accepted a 
+fact at the doubted place & 3. Accepted facts that the judge doubts are checked again \\
+\addlinespace
+Contradictions are often no error & Both datasets: when only the logic check flagged an answer, it was wrong in 6 cases and right in 
+3. Without this check, F1 on RAGTruth was 74.4\% instead of 73.4\% & 4. A contradiction counts only if the source rejects 
+one of its facts \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two stages were kept for the same reason. Triple extraction was not changed, because in only 4 of the 101 summaries there was no fact at 
+the doubted place. The second look was kept, because without it the false alarms on RAGTruth would rise from 84 to 112 and F1 
+would fall from 73.4\% to 70.6\%.
+
+The design has a limit. An error that the judge does not see cannot be flagged, unless it breaks a domain rule. The judge found 156 of 
+159 hallucinated answers on RAGTruth and 226 of 245 on QAGS.
+
+\subsection{Comparison in the Same Setup}
+\label{subsec:kgvs2Results}
+
+KGVS 2 is run on the same 396 RAGTruth answers and 474 QAGS summaries, with the same LLM. It starts from the saved facts, 
+graphs, and judge answers of the earlier runs. All three methods are therefore compared on the same facts, and only the four 
+changes differ.
+
+\textbf{This comparison is not an independent test.} The changes were chosen after looking at errors on these answers, and 60 
+of the QAGS summaries were used for development. The results can show what the changes do, but they are likely to be better 
+than on new data. For this reason, no significance is claimed here. An independent test uses 198 answers from the RAGTruth 
+test split, from 66 sources that no version has seen.
+
+% TODO KGVS 2: python kgvs_v2.py --data same-ragtruth --score, then same-qags, then new
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{The LLM alone, KGVS, and KGVS 2, in percent. The first three datasets were used to design KGVS 2. The last one is 
+an independent test.}
+\label{tab:kgvs2_results}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{\textbf{F1}} & \multicolumn{3}{c}{\textbf{Balanced accuracy}} \\
+\textbf{Dataset} & \textbf{Answers} & \textbf{LLM} & \textbf{KGVS} & \textbf{KGVS 2} & \textbf{LLM} & \textbf{KGVS} & \textbf{KGVS 2} \\
+\midrule
+RAGTruth & 396 & 67.7 & 73.4 & \tba & 68.3 & 76.6 & \tba \\
+QAGS-C   & 235 & 82.5 & 65.3 & \tba & 79.1 & 72.8 & \tba \\
+QAGS-X   & 239 & 81.0 & 65.3 & \tba & 77.4 & 72.1 & \tba \\
+\midrule
+RAGTruth, new answers & 198 & \tba & \tba & \tba & \tba & \tba & \tba \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\tbatext{To be added when the runs are finished: does KGVS 2 improve on KGVS and on the LLM alone, which changes help, and 
+does the gain hold on the new answers?}
+
 \section{Discussion}
 \label{sec:discussion}
 
@@ -833,10 +935,11 @@ Other                                       & \tba \\
 evidence gives a better F1 than asking once about the whole answer. The LLM alone is 
 too suspicious: it finds almost every hallucination but also flags most correct 
 answers. KGVS has to name a fact and compare it with evidence before it flags, 
-and it raises far fewer false alarms.
+and it raises far fewer false alarms. This held on RAGTruth and on both parts of QAGS.
 
 \textbf{What the results do not show.} KGVS does not find more hallucinated answers than 
-the judge, it finds fewer. It is not better at marking the wrong words, and it is not 
+the judge, it finds fewer. It does not improve the LLM on every dataset: on the short summaries of QAGS, 
+the missed errors cost more than the avoided false alarms bring. It is not better at marking the wrong words, and it is not 
 the best published method on RAGTruth. The ablations do not prove the value of any 
 single part. Whether the knowledge graph itself improves the result is measured by the text-only 
 variant in Section~\ref{sec:ablations}.
@@ -881,7 +984,8 @@ evaluation and 141 of 159 hallucinated answers on RAGTruth. If the LLM alone is
 asked to check the answers, the number of undetected errors does not fall: the LLM misses 
 3 hallucinated answers and KGVS 18. What KGVS reduces are false alarms, from 146 to 84 of 
 237 correct answers, and this makes the overall detection significantly better (F1 of 73.4\% against 
-67.7\%, $p = 0.023$). \tbatext{Add the result on QAGS-C and QAGS-X.}
+67.7\%, $p = 0.023$). On QAGS, KGVS also raises fewer false alarms, but it finds only about half of the 
+hallucinated summaries, and the overall detection does not improve (Table~\ref{tab:qags_results}).
 
 \section{Chapter Summary}
 \label{sec:eval_summary}
@@ -892,6 +996,7 @@ tested the extended system on public data with human labels. On 396 answers
 of RAGTruth it reached an F1 of 73.4\%, significantly better than the same LLM as a judge 
 (67.7\%) and RAG + NLI (63.8\%), mainly because of fewer false alarms. A detector trained on 
 this dataset was slightly but not significantly better (75.3\%). The five computed 
-ablations showed no significant effect of a single part. \tbatext{Add one sentence each on the 
-text-only and graph-only runs, QAGS, and the human rating.} The following chapter 
+ablations showed no significant effect of a single part. The gain over the LLM alone did not carry over to the news 
+summaries of QAGS, where KGVS raised fewer false alarms but missed about half of the hallucinated summaries. 
+\tbatext{Add one sentence each on the text-only and graph-only runs and the human rating.} The following chapter 
 summarises these findings, discusses the limitations, and outlines directions for future work.

@@ -194,7 +194,7 @@ python -m unittest                                 # offline tests, no model nee
 The original system of the thesis. It checks answers about credit scores against a fixed Neo4j graph.
 
 <p align="center">
-  <img src="Methadology/Pipeline/Archeticture.png" alt="KGVS version 1 architecture" width="800">
+  <img src="Methadology/Pipeline/Archeticture_V1.png" alt="KGVS version 1 architecture" width="800">
 </p>
 
 ### 1. Domain Dataset
@@ -402,7 +402,7 @@ The labels were made by one person, and the original answers were not saved, onl
 │   │   │   ├── 01_run_one_question.ipynb
 │   │   │   └── 02_stage_by_stage.ipynb
 │   │   ├── Detect_Hallucination.ipynb  # original single notebook
-│   │   ├── Archeticture.png
+│   │   ├── Archeticture_V1.png
 │   │   └── Reports_EX/
 │   ├── llm_models.py                 # models from .env, shared by both systems
 │   ├── KGVS_Dynamic/                 # KGVS version 2 and all tests
@@ -438,7 +438,7 @@ The labels were made by one person, and the original answers were not saved, onl
 - [System_Detect.json](Methadology/Evaluation/System_Detect.json) — system-level model detection output
 - [Evaluation.pdf](Methadology/Evaluation/Evaluation.pdf) — evaluation report
 - [Bachelor Thesis.pdf](Bachelor%20Thesis%20/Bachelor_Thesis.pdf) — thesis document
-- [Archeticture.png](Methadology/Pipeline/Archeticture.png) — architecture of version 1
+- [Archeticture_V1.png](Methadology/Pipeline/Archeticture_V1.png) — architecture of version 1
 
 ## Setup
 

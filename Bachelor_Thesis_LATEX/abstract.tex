@@ -13,7 +13,7 @@ external source. These approaches have a fundamental limitation: if an LLM
 consistently produces the same hallucination across multiple samples of the 
 same prompt, the system fails to flag it. Furthermore, zero-resource 
 approaches cannot verify claims that fall outside the LLM's parametric 
-knowledge. Most external knowledge-based approaches using structured representations still rely on Natural Language Inference (NLI) models for triple comparison against the knowledge source, rather than performing direct symbolic matching. This reliance on natural language inference reintroduces the ambiguity that structured knowledge representation was intended to eliminate. Additionally, few existing 
+knowledge. Many external knowledge-based approaches using structured representations rely on Natural Language Inference (NLI) models, trained graph models, or similarity scores, and few of them give a verdict and a reason for every single fact. Additionally, few existing 
 approaches focus on logical inconsistency detection or provide 
 fine-grained categorization of the hallucinations produced.
 
@@ -32,7 +32,8 @@ questions, the original system reached an F1 score of 91.75\% on single triples,
 main evaluation therefore tests the extended system on 396 answers of the public RAGTruth dataset with human 
 labels. KGVS reaches an F1 score of 73.4\% on whole answers, significantly better than the same LLM used as a judge (67.7\%) and than 
 retrieval with an NLI model (63.8\%). The gain comes from fewer false alarms (35.4\% against 61.6\% for the judge), while the judge 
-misses fewer hallucinated answers. A detector trained on this dataset is slightly but not significantly better (75.3\%). These results 
+misses fewer hallucinated answers. On the short news summaries of the QAGS dataset, KGVS also raises fewer false alarms, but it finds only about half of the 
+hallucinated summaries and does not improve on the judge. A detector trained on RAGTruth is slightly but not significantly better (75.3\%). These results 
 suggest that checking single facts against evidence makes an LLM a more precise detector without any training data, at the 
 cost of more requests per answer.
 

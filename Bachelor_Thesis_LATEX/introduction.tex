@@ -97,7 +97,8 @@ human labels.
 \section{Contributions}
 \label{sec:contributions}
 
-The main contributions of this thesis are as follows:
+Checking the triples of an answer against a graph is not a new idea in itself. Related systems 
+are compared with KGVS in Section~\ref{sec:novelty}. The main contributions of this thesis are as follows:
 
 \begin{itemize}
 
@@ -108,7 +109,8 @@ The main contributions of this thesis are as follows:
 
     \item We extend KGVS from one fixed domain to any source, by building 
     a graph from each source, adding the source text as evidence, and 
-    checking evidence and values in code.
+    checking evidence and values in code. Each fact receives a verdict, its evidence, 
+    and a reason, without a trained detector.
 
     \item We introduce a dedicated logical inconsistency detection 
     stage that identifies three types of logical contradictions between 
@@ -128,9 +130,13 @@ The main contributions of this thesis are as follows:
 
     \item We evaluate the extended system on 396 answers of the public 
     RAGTruth dataset against the same LLM as a judge, RAG with NLI, and a trained 
-    detector, with ablations, tests on two further datasets, and a human rating of the 
-    explanations. An earlier evaluation on 100 credit scoring questions with four LLMs 
+    detector, with ablations and a human rating of the explanations. An earlier evaluation on 100 credit scoring questions with four LLMs 
     is reported as well.
+
+    \item We compare the same LLM with and without KGVS on 870 answers from RAGTruth and 
+    the two parts of QAGS. KGVS raises fewer false alarms on all three, but it improves the overall detection only 
+    on RAGTruth. On the short summaries of QAGS it misses about half of the hallucinated ones, and we analyse a sample of these 
+    errors.
 
 \end{itemize}
 

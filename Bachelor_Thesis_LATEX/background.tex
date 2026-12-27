@@ -357,6 +357,29 @@ is replaced with the corrected version in the initial LLM output.
 whether the summary is consistent with the document. Unlike KGVS, it needs training and gives no reason for each 
 single fact.
 
+\textbf{GraphCheck:} GraphCheck \cite{chen2025graphcheck} also extracts triples from the claim and from the source 
+document. A trained graph neural network encodes both graphs, and an LLM receives the result together with the two texts and 
+decides in a single call. The use of graph and text together is similar to the extended version of KGVS, but the graph part must be 
+trained, and the decision is made for the whole claim.
+
+\textbf{KEA Explain:} KEA Explain \cite{haskins2025kea} is the closest neurosymbolic system. It builds a graph from the LLM 
+output and compares it with Wikidata or with a graph built from the source. Similar labels are clustered first, and a graph 
+kernel then measures how similar the two graphs are. If the similarity is below a threshold, the text is flagged, and an LLM 
+explains the triples that contradict each other across the two graphs. The decision is therefore made for the whole text and 
+not for each fact, and contradictions inside the output are not checked.
+
+\textbf{HalluGraph:} HalluGraph \cite{noel2025hallugraph} is made for legal texts. It extracts graphs from the source, the 
+question, and the answer, and measures how many entities and relations of the answer also appear in the source. Its result is 
+a score, whose weights are tuned on data. The authors report results no better than chance on short texts, whose graphs are almost empty. 
+
+\textbf{Atomic Contrastive Verification (ACV):} ACV \cite{kim2026acv} splits both the answer and the source into single facts and 
+builds a graph from the source. It then creates altered versions of each fact, for example with another entity or number, 
+and asks an LLM to compare the fact with them. Like the extended version of KGVS, it needs no trained detector and gives a verdict for each 
+fact. It checks each fact on its own and does not search for contradictions between the facts of an answer.
+
+\textbf{Trustful LLMs:} The post-processing step of \cite{zhu2024trustful} compares triples from the generated text with triples 
+from the retrieved context. Its aim is to correct the text rather than to evaluate detection.
+
 \textbf{RT4CHART:} A recent system that splits an answer into single claims and checks each of them 
 against the context is RT4CHART \cite{yu2026rt4chart}. It assigns the labels entailed, 
 contradicted, or baseless and links them to the words of the answer. It is close to the extended version of KGVS, but it 
@@ -365,7 +388,7 @@ does not build a knowledge graph.
 \textbf{FacTool:} Another method for detecting factual errors in LLM outputs is introduced in this paper \cite{chern2023factool}. It works through five stages, starting with claim extraction via an LLM. From there, FacTool generates queries for each claim to pull in evidence from external tools — search engines, code interpreters, calculators, or academic search — depending on the task at hand. Each claim is then given a binary factuality label based on how relevant the gathered evidence is, with the LLM also offering reasoning, flagging errors, and suggesting corrections for any hallucinated claims.
 
 
-FacTool brings an extra layer to external knowledge-based hallucination detection by combining web search with task-specific tools, though it still depends on verifying against unstructured text. The approaches discussed above all point to the same takeaway: consulting external knowledge is genuinely useful for detecting hallucinations. That said, most of them check claims against unstructured text, which requires natural language understanding to make the comparison work. GraphEval, despite its use of a knowledge graph for the answer, relies on an NLI model to check the triples against the text. This thesis represents the reference as a knowledge graph as well. In the closed domain, triples are compared only with structured evidence. In the extended version for any source, the graph is combined with passages of the source text, because a graph extracted from a text is never complete.
+FacTool brings an extra layer to external knowledge-based hallucination detection by combining web search with task-specific tools, though it still depends on verifying against unstructured text. The approaches discussed above all point to the same takeaway: consulting external knowledge is genuinely useful for detecting hallucinations. That said, most of them check claims against unstructured text, which requires natural language understanding to make the comparison work. GraphEval, despite its use of a knowledge graph for the answer, relies on an NLI model to check the triples against the text. Other recent systems represent the reference as a graph too, but most of them decide with a trained model or a similarity score. This thesis also represents the reference as a knowledge graph and gives a verdict and a reason for every fact. In the closed domain, triples are compared only with structured evidence. In the extended version for any source, the graph is combined with passages of the source text, because a graph extracted from a text is never complete.
 
 \subsection{LLM Judges and Trained Detectors}\label{sec:judges}
 Two further groups of methods are important as points of comparison.
@@ -406,7 +429,9 @@ the design of KGVS, and that KGVS directly addresses:
         with the text through an NLI model. KGVS represents the reference as a 
         graph too. The original system compares triples only with this structured evidence. The 
         extended system adds passages of the source text, but it compares them with 
-        one fact at a time and checks evidence and values in code. The 
+        one fact at a time and checks evidence and values in code. A graph of the reference is also 
+        used by GraphCheck~\cite{chen2025graphcheck}, KEA Explain~\cite{haskins2025kea}, 
+        HalluGraph~\cite{noel2025hallugraph}, and ACV~\cite{kim2026acv}, so this idea alone is not new. The 
         design is detailed in Chapter~\ref{chap:Methodology}.
 
     \item[L3 — Absence of logical inconsistency detection and fine-grained 
@@ -424,6 +449,53 @@ the design of KGVS, and that KGVS directly addresses:
 \end{description}
 These three limitations collectively motivate the central design decisions of 
 KGVS, which is presented in Chapter~\ref{chap:Methodology}.
+
+\section{What This Thesis Adds}\label{sec:novelty}
+Several parts of KGVS are known from earlier work: splitting an answer into triples, 
+building a graph from the source, and explaining a verdict. Table~\ref{tab:novelty} compares KGVS with the closest 
+systems.
+
+\begin{table}[h]
+\centering
+\footnotesize
+\caption{KGVS and the closest systems that use triples or graphs, as described in their papers. 
+``Verdict per fact'' means that each fact is judged on its own. ``Contradictions inside the answer'' means that the facts of one answer are also compared 
+with each other.}
+\label{tab:novelty}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{1.4cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{3.6cm}@{}}
+\toprule
+\textbf{System} & \textbf{Graph of the source} & \textbf{Verdict per fact} & \textbf{Contradictions inside the answer} & \textbf{Who decides} \\
+\midrule
+RefChecker \cite{hu2024knowledge} & No & Yes & No & LLM or NLI model \\
+GraphEval \cite{sansford2024grapheval} & No & Yes & No & NLI model \\
+FactGraph \cite{ribeiro2022factgraph} & Yes & Partly & No & Trained graph model \\
+GraphCheck \cite{chen2025graphcheck} & Yes & No & No & LLM with a trained graph network \\
+KEA Explain \cite{haskins2025kea} & Yes & No & No & Graph similarity and threshold \\
+HalluGraph \cite{noel2025hallugraph} & Yes & No & No & Overlap scores with tuned weights \\
+ACV \cite{kim2026acv} & Yes & Yes & No & LLM, by comparison with altered facts \\
+\midrule
+\textbf{KGVS} & Yes & Yes & Yes & LLM and checks in code \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+To our knowledge, the following points have not been combined or studied in this form before:
+
+\begin{enumerate}
+    \item \textbf{Two kinds of checks in one pipeline.} KGVS compares the facts of an answer with 
+    each other and with the evidence. In the original version for credit scoring, the logic stage also covers 
+    orderings of the domain, namely monotonicity and tier order. The extended version searches for direct 
+    contradictions only.
+    \item \textbf{Several sources of evidence for one fact.} The extended system gives 
+    the verifier graph triples and passages of the source text, repeats doubtful checks, and tests quoted 
+    evidence and values in code. Each fact receives a verdict, its evidence, and a reason, without a trained detector.
+    \item \textbf{A controlled comparison with the same LLM.} The same model is used alone as a judge and 
+    inside KGVS, on RAGTruth and on both parts of QAGS. This shows what the pipeline itself changes, 
+    and also where it does not help.
+\end{enumerate}
+
+The first two points describe the design. They do not mean that every part improves the detection, which is examined 
+with ablations in Section~\ref{sec:ablations}.
 
 \section{Chapter Summary}
 The literature reviewed in this chapter collectively motivates the 
