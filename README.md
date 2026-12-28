@@ -190,7 +190,7 @@ For every wrong decision, the saved verdicts were used to find the stage that ca
 | **1. Too many false alarms on long answers** | 84 of 237 correct RAGTruth answers were flagged. The judge doubted the same place in only 37 of them, but in 131 of the 141 correct detections |
 | **2. Errors are accepted** | In 99 of the 119 missed QAGS summaries, no fact was ever rejected. In 7 of 24 that were read, the explanation or its evidence showed the mismatch, but the verdict was `CORRECT` |
 | **3. Doubts of the judge are not used** | The judge flagged 101 of the 119 missed summaries. In 97 of them, KGVS 1 had accepted a fact at the doubted place |
-| **4. Contradictions inside an answer are often not errors** | On RAGTruth, when only the logic check flagged an answer, it was wrong in 6 cases and right in 3. On QAGS it was right in 3 of 4, so this change may also cost some correct detections |
+| **4. Contradictions inside an answer are often not errors** | When only the logic check flagged an answer, it was wrong in all 5 cases on RAGTruth, but right in 3 of 4 on QAGS. This change may therefore also cost some correct detections |
 
 Other limits: KGVS 1 needs 6 to 7 LLM requests per answer, all results come from one LLM, and it is sometimes stricter than the human labels.
 
@@ -206,12 +206,12 @@ KGVS 2 combines both strengths: **the judge finds doubtful places, and KGVS veri
 |---|---|---|
 | **1. False alarms** | One rejected fact flags the answer | A rejected fact counts only if the judge doubts the same place |
 | **2. Errors accepted** | The first check sees the fact and a short quote | It sees the whole sentence and must name any mismatch. A fact with a mismatch cannot be `CORRECT` |
-| **3. Doubts not used** | An accepted fact stays accepted | Accepted facts that the judge doubts are checked again. If there is no fact at a doubted place, one is added |
+| **3. Doubts not used** | An accepted fact stays accepted | Accepted facts that the judge doubts are checked again, and the check must first say whether the doubt is right. It rejects a fact only if the source contradicts it. If there is no fact at a doubted place, one is added |
 | **4. Contradictions** | A contradiction flags the answer directly | It counts only if the source rejects one of its facts |
 
 Triple extraction was not changed, because in only 4 of the 101 summaries there was no fact at the doubted place.
 
-**Status: in development, no final results yet.** The changes were chosen after looking at errors on RAGTruth and QAGS. A comparison on those answers shows what the changes do, but it is not an independent test. For that, 198 RAGTruth test answers that no version has seen are kept aside.
+**Status: in development, no final results yet.** On the development answers, balanced accuracy is 81.4 on RAGTruth (108 answers; KGVS 1 75.0, Gemini alone 66.1) and 83.3 on QAGS (60 summaries; KGVS 1 71.7, Gemini alone 81.7). The last change was chosen on these same answers, so these are not test results. The changes were chosen after looking at errors on RAGTruth and QAGS. A comparison on those answers shows what the changes do, but it is not an independent test. For that, 198 RAGTruth test answers that no version has seen are kept aside.
 
 **Known limit of the design:** an error that the judge does not see cannot be flagged, unless it breaks a domain rule.
 

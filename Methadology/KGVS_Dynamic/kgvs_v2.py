@@ -22,7 +22,8 @@ The edits and the reason for each are in docs/KGVS_V2.md:
     1 confirm  a rejected fact counts only if the judge doubts the same place in the answer
     2 strict   the first check sees the whole sentence and must name any mismatch; a fact with a
                mismatch cannot be CORRECT
-    3 recheck  accepted facts that the judge doubts are checked again
+    3 recheck  accepted facts that the judge doubts are checked again; this rejects a fact only if the
+               source contradicts it
     4 logic    a contradiction inside the answer counts only if the source rejects one of its facts
 """
 import argparse
@@ -45,7 +46,7 @@ HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results" / "v2"
 CACHE = HERE / "cache_v2"  # version 1 and its ablations keep their own cache
 FROZEN = HERE / "frozen" / "frozen_v2.json"
-VERSION = "1"  # change when non-prompt logic changes, so old results are not reused
+VERSION = "2"  # change when non-prompt logic changes, so old results are not reused
 KEPT = {"CORRECT", "UNVERIFIABLE"}
 
 
@@ -73,6 +74,16 @@ VERIFY_PROMPT = changed(
     ("judge what the quote says.", "judge what the sentence says about it. If the claim leaves out or changes "
      "something the sentence says about this fact, judge the sentence.")) + MISMATCH_RULE
 RECHECK_PROMPT = changed(k.RECHECK_PROMPT, FIELDS) + MISMATCH_RULE
+DOUBT_PROMPT = changed(RECHECK_PROMPT, (
+    '[{"id": 0, "evidence"', '[{"id": 0, "doubt_reason": "one sentence", "doubt": "right or wrong", "evidence"')) + """
+Each item has a "suspicion": words of the answer that another reviewer doubts, with the reviewer's reason. The
+reviewer is often wrong, and a suspicion is never evidence. Answer it before anything else, from the evidence:
+- "doubt_reason": what the evidence says about exactly the doubted words.
+- "doubt": "right" if the evidence gives something else for them, or if they add a specific detail that the
+  evidence does not contain. "wrong" if the evidence states or implies them, or if only the wording differs.
+The doubted words are part of what you check, even if the claim mentions them only in passing or leaves them
+out. In "the new station in Paris | OPENED_IN | 2010", evidence for 2010 alone does not support "in Paris".
+If one of several doubts is right, answer "right". If the doubt is right, the claim is not CORRECT."""
 
 
 def mismatch(value):
@@ -87,6 +98,10 @@ def read_verdict(r, reply):
         return False
     r.update(verdict=reply["verdict"], evidence=reply.get("evidence"), explanation=reply.get("explanation", ""),
              mismatch=mismatch(reply.get("mismatch")))
+    if reply.get("doubt") in ("right", "wrong"):
+        r.update(doubt=reply["doubt"], doubt_reason=str(reply.get("doubt_reason") or ""))
+        if reply["doubt"] == "right" and not r["mismatch"]:  # so that code rejects a CORRECT here as well
+            r["mismatch"] = r["doubt_reason"] or "the doubted words are not supported"
     return True
 
 
@@ -115,14 +130,14 @@ class Checker:
             if not read_verdict(r, reply):
                 r["explanation"] = "The verifier returned no valid verdict."
 
-    def second_look(self, rows):
+    def second_look(self, rows, prompt=RECHECK_PROMPT + k.SUSPICION_NOTE):
         lines = [f'{t["subject"]} | {t["predicate"]} | {t["object"]}' for t in self.graph.triples]
 
         def item(r):
             lost = r["verdict"] == "CORRECT" and not self.source.holds(r["evidence"])
             return {"graph_evidence": k.text_evidence(r, lines, 15), "not_in_source": self.source.unknown_details(r),
                     "bad_evidence": r["evidence"] if lost else None, "suspicion": r.get("suspicion")}
-        for r, reply in self.ask(RECHECK_PROMPT + k.SUSPICION_NOTE, rows, item, k.RECHECK_PASSAGES):
+        for r, reply in self.ask(prompt, rows, item, k.RECHECK_PASSAGES):
             before = r["verdict"]
             if read_verdict(r, reply):
                 r.update(first_verdict=before, kind=reply.get("kind"))
@@ -161,6 +176,16 @@ def overlaps(t, place):
     return t["start"] < place[1] and t["end"] > place[0]
 
 
+def concerns(t, place, answer):
+    """Is this fact about the doubted place? A fact is marked at one place ("has been delayed"), but its claim
+    can hold words from elsewhere in the sentence ("plans for 100,000 homes"). Those words count as well."""
+    if overlaps(t, place):
+        return True
+    words = k.plain(answer[place[0]:place[1]])
+    same_sentence = t["sentence"][0] < place[1] and t["sentence"][1] > place[0]
+    return bool(words) and same_sentence and f" {words} " in f" {k.plain(t['claim'])} "
+
+
 def missing_facts(places, answer, graph, llm):
     """Facts for the places the judge doubts but from which no fact was taken."""
     if not places:
@@ -182,26 +207,35 @@ def recheck(checker, rows, doubts):
     again = {i: {**rows[i], "suspicion": text} for i, (_, text) in doubts.items() if rows[i]["verdict"] in KEPT}
     if not again:
         return
-    checker.second_look(list(again.values()))
+    judged = [r for i, r in again.items() if doubts[i][0] == "judge"]
+    checker.second_look(judged, DOUBT_PROMPT)
+    checker.second_look([r for i, r in again.items() if doubts[i][0] != "judge"])
     checker.finish(list(again.values()))
     for i, r in again.items():
         if r["verdict"] in k.HALLUCINATED:
             rows[i] = {**r, "before_recheck": rows[i]["verdict"], "rechecked_for": doubts[i][0]}
         else:
-            rows[i]["recheck_passed"] = doubts[i][0]
+            rows[i].update(recheck_passed=doubts[i][0], doubt_reason=r.get("doubt_reason"))
 
 
-def decide(result, confirm=True, recheck=True, logic=True):
-    """The answer's label from the saved facts. Switching an edit off needs no new requests."""
+def decide(result, confirm=True, recheck=True, logic=True, contradicted=True):
+    """The answer's label from the saved facts. Switching an edit off needs no new requests.
+
+    contradicted: a doubt of the judge rejects a fact only if the source contradicts it. That the source does not
+    mention something is left to the first check, because the recheck agrees with such doubts too easily.
+    """
+    def doubt_counts(t):
+        return recheck and (t["verdict"] == "CONTRADICTED" or not contradicted)
+
     def verdict(t):
-        undone = (t.get("rechecked_for") == "judge" and not recheck) or (t.get("rechecked_for") == "logic" and not logic)
+        undone = (t.get("rechecked_for") == "judge" and not doubt_counts(t)) or (t.get("rechecked_for") == "logic" and not logic)
         return t["before_recheck"] if undone else t["verdict"]
 
     def counts(t):  # the judge knows the source but not the rules of a domain
         return t["judge_agrees"] or not confirm or t["verdict"] == "RULE_VIOLATION"
     facts = result["triples"]
     flagged = [t for t in facts if verdict(t) in k.HALLUCINATED and counts(t)
-               and (recheck or t.get("origin") != "judge")]
+               and (t.get("origin") != "judge" or doubt_counts(t))]
     conflicts = [] if logic else [c for c in result["logical_inconsistencies"]
                                   if any(counts(facts[i]) for i in c["triples"])]
     return {"hallucinated": bool(flagged or conflicts), "spans": sorted({(t["start"], t["end"]) for t in flagged})}
@@ -235,7 +269,7 @@ def run(context, llm, answer, question="", rules=(), cache_dir=None, cache_tag="
     triples, conflicts, suspicions = list(steps["triples"]), steps["conflicts"], steps["quotes"]
     places = [(*at, f'"{s["quote"]}": {s.get("explanation", "")}') for s in suspicions
               if s.get("quote") and (at := k.locate(str(s["quote"]), answer))]
-    open_places = [p for p in places if not any(overlaps(t, p) for t in triples)]
+    open_places = [p for p in places if not any(concerns(t, p, answer) for t in triples)]
     triples += [{**t, "origin": "judge"} for t in missing_facts(open_places, answer, graph, llm)]
 
     checker = Checker(graph, context, answer, llm)
@@ -245,7 +279,7 @@ def run(context, llm, answer, question="", rules=(), cache_dir=None, cache_tag="
         both = " / ".join(rows[i]["claim"] for i in c["triples"])
         doubts.update({i: ("logic", f"The answer states facts that may not fit together: {both}") for i in c["triples"]})
     for i, r in enumerate(rows):
-        why = next((p[2] for p in places if overlaps(r, p)), None)
+        why = " / ".join(p[2] for p in places if concerns(r, p, answer))
         r["judge_agrees"] = bool(why)
         if why:
             doubts[i] = ("judge", why)
@@ -367,6 +401,7 @@ def line(name, rows):
 def score(data):
     wanted = [e["id"] for e in examples(data)]
     saved = {m: results(data, m) for m in ("judge", "v1", "v2")}
+    saved["v2"] = {i: {**r, **decide(r)} for i, r in saved["v2"].items()}  # development runs may have an older rule
     short = [f"{m} {sum(i in r for i in wanted)}/{len(wanted)}" for m, r in saved.items() if any(i not in r for i in wanted)]
     if short:
         raise SystemExit(f"Not opened, still missing: {', '.join(short)}.")
@@ -382,6 +417,7 @@ def score(data):
         print(line("Gemini alone (judge)", judge), line("KGVS 1", v1), line("KGVS 2", v2), sep="\n")
         for edit in ("confirm", "recheck", "logic"):
             print(line(f"  without {edit}", [{**r, **decide(r, **{edit: False})} for r in v2]))
+        print(line("  recheck of round 2", [{**r, **decide(r, contradicted=False)} for r in v2]))
         for name, other in (("KGVS 1", v1), ("the judge", judge)):
             pairs = pair_counts(other, v2)
             low, high = middle(gains(pairs))

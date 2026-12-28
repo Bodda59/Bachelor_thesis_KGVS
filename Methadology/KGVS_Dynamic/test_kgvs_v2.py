@@ -25,7 +25,7 @@ def model(facts, first, second=None, quotes=(), conflict=False, log=None):
             return json.dumps([{"group": g["group"], "conflict": conflict} for g in json.loads(user)])
         if system == b.JUDGE_PROMPT:
             return json.dumps([{"quote": q, "explanation": "doubt"} for q in quotes])
-        if system in (v.VERIFY_PROMPT, v.RECHECK_PROMPT + k.SUSPICION_NOTE):
+        if system in (v.VERIFY_PROMPT, v.RECHECK_PROMPT + k.SUSPICION_NOTE, v.DOUBT_PROMPT):
             replies = first if system == v.VERIFY_PROMPT else (second or first)
             return json.dumps([{"id": i["id"], **replies[i["claim"].split(" | ")[2]]} for i in json.loads(user)["items"]])
         return "[]"
@@ -34,6 +34,7 @@ def model(facts, first, second=None, quotes=(), conflict=False, log=None):
 
 OK = {"evidence": "The camp is in Los Angeles", "mismatch": None, "explanation": "x", "verdict": "CORRECT"}
 BAD = {"evidence": None, "mismatch": "not in the source", "explanation": "x", "verdict": "FABRICATED_FACT"}
+WRONG = {**BAD, "mismatch": "another city", "verdict": "CONTRADICTED"}
 ONE = [("camp", "IS_IN", "Los Angeles", "Los Angeles")]
 ANSWER = "The camp is in Los Angeles and in Texas."
 
@@ -60,20 +61,62 @@ class V2(unittest.TestCase):
         self.assertTrue(v.mismatch("No date is given in the evidence"))
 
     def test_judge_reopens_an_accepted_fact(self):
-        r = v.run(SOURCE, model(ONE, {"Los Angeles": OK}, {"Los Angeles": BAD}, quotes=["Los Angeles"]), ANSWER)
+        r = v.run(SOURCE, model(ONE, {"Los Angeles": OK}, {"Los Angeles": WRONG}, quotes=["Los Angeles"]), ANSWER)
         self.assertTrue(r["hallucinated"])
         self.assertEqual(r["triples"][0]["before_recheck"], "CORRECT")
         self.assertFalse(v.decide(r, recheck=False)["hallucinated"])
+
+    def test_recheck_needs_a_contradiction(self):
+        r = v.run(SOURCE, model(ONE, {"Los Angeles": OK}, {"Los Angeles": BAD}, quotes=["Los Angeles"]), ANSWER)
+        self.assertEqual((r["hallucinated"], r["spans"]), (False, []))
+        self.assertTrue(v.decide(r, contradicted=False)["hallucinated"])
+        self.assertFalse(v.decide(r, contradicted=False, recheck=False)["hallucinated"])
+
+    def test_fact_added_for_a_doubt_needs_a_contradiction(self):
+        for verdict, flagged in (("FABRICATED_FACT", False), ("CONTRADICTED", True)):
+            fact = {"verdict": verdict, "origin": "judge", "judge_agrees": True, "start": 0, "end": 4}
+            r = {"triples": [fact], "logical_inconsistencies": []}
+            self.assertEqual(v.decide(r)["hallucinated"], flagged)
+            self.assertTrue(v.decide(r, contradicted=False)["hallucinated"])
 
     def test_doubt_alone_is_not_enough(self):
         r = v.run(SOURCE, model(ONE, {"Los Angeles": OK}, quotes=["Los Angeles"]), ANSWER)
         self.assertFalse(r["hallucinated"])
         self.assertEqual(r["triples"][0]["recheck_passed"], "judge")
 
+    def test_a_confirmed_doubt_rejects_the_fact(self):
+        for doubt, flagged in (("right", True), ("wrong", False), ("maybe", False)):
+            reply = {**OK, "doubt": doubt, "doubt_reason": "the source does not name it"}
+            r = v.run(SOURCE, model(ONE, {"Los Angeles": OK}, {"Los Angeles": reply}, quotes=["Los Angeles"]), ANSWER)
+            self.assertEqual(r["triples"][0]["verdict"] in k.HALLUCINATED, flagged, doubt)
+            self.assertFalse(r["hallucinated"])  # not mentioned, but not contradicted
+
+    def test_recheck_gets_every_doubt(self):
+        log = []
+        v.run(SOURCE, model(ONE, {"Los Angeles": OK}, quotes=["Los Angeles", "in Los"], log=log), ANSWER)
+        asked = [json.loads(u)["items"] for s, u in log if s == v.DOUBT_PROMPT]
+        self.assertEqual(len(asked), 1)
+        self.assertIn('"Los Angeles": doubt / "in Los": doubt', asked[0][0]["suspicion"])
+
+    def test_logic_conflict_uses_the_other_prompt(self):
+        two, log = [*ONE, ("camp", "IS_IN", "Texas", "Texas")], []
+        v.run(SOURCE, model(two, {"Los Angeles": OK, "Texas": OK}, conflict=True, log=log), ANSWER)
+        used = {s for s, _ in log}
+        self.assertIn(v.RECHECK_PROMPT + k.SUSPICION_NOTE, used)
+        self.assertNotIn(v.DOUBT_PROMPT, used)
+
+    def test_doubted_words_inside_the_claim(self):
+        answer = "A plan for 100,000 homes has been delayed. Another 100,000 came."
+        t = {"start": 25, "end": 41, "sentence": [0, 42], "claim": "A plan for 100,000 homes | HAS_BEEN | delayed"}
+        self.assertTrue(v.concerns(t, (11, 18), answer))        # in the claim, same sentence
+        self.assertFalse(v.concerns(t, (51, 58), answer))       # same words, other sentence
+        self.assertFalse(v.concerns({**t, "claim": "plan | HAS_BEEN | delayed"}, (11, 18), answer))
+        self.assertFalse(v.concerns({**t, "claim": "1100,000 homes | HAS_BEEN | delayed"}, (11, 18), answer))
+
     def test_accepted_fact_without_doubt_is_not_rechecked(self):
         log = []
         v.run(SOURCE, model(ONE, {"Los Angeles": OK}, log=log), ANSWER)
-        self.assertFalse(any(s.startswith(v.RECHECK_PROMPT) for s, _ in log))
+        self.assertFalse({v.RECHECK_PROMPT + k.SUSPICION_NOTE, v.DOUBT_PROMPT} & {s for s, _ in log})
 
     def test_conflict_needs_the_source(self):
         two = [*ONE, ("camp", "IS_IN", "Texas", "Texas")]

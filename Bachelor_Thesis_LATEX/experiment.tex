@@ -876,7 +876,8 @@ the explanation or its evidence showed the mismatch & 2. The first check sees th
 mismatch. A fact with a mismatch cannot be accepted \\
 \addlinespace
 Doubts are not used & QAGS: the judge flagged 101 of the 119 missed summaries. In 97 of them, KGVS had accepted a 
-fact at the doubted place & 3. Accepted facts that the judge doubts are checked again \\
+fact at the doubted place & 3. Accepted facts that the judge doubts are checked again. The check must first say whether the 
+doubt is right. It rejects a fact only if the source contradicts it \\
 \addlinespace
 Contradictions are often no error & Both datasets: when only the logic check flagged an answer, it was wrong in 6 cases and right in 
 3. Without this check, F1 on RAGTruth was 74.4\% instead of 73.4\% & 4. A contradiction counts only if the source rejects 
@@ -891,6 +892,25 @@ would fall from 73.4\% to 70.6\%.
 
 The design has a limit. An error that the judge does not see cannot be flagged, unless it breaks a domain rule. The judge found 156 of 
 159 hallucinated answers on RAGTruth and 226 of 245 on QAGS.
+
+KGVS 2 was developed in three rounds. In the first round, it was tried on 60 QAGS summaries, half of them hallucinated. It reached 
+an F1 of 73.1\%, compared with 60.5\% for the first version and 82.0\% for the LLM alone. It missed 11 hallucinated summaries. In 
+5 of them, the judge had no doubt. In another 5, the recheck accepted the fact without answering the doubt. In the last one, the 
+right fact was rejected but not linked to the doubt, because it was marked at another place in the sentence. Two details were 
+therefore changed. The recheck must now first say whether the doubt is right, and a doubt is also linked to a fact that contains 
+the doubted words in the same sentence.
+
+The second round used the same 60 summaries and 108 answers from the RAGTruth training split, 42 of them hallucinated. On the 
+summaries, balanced accuracy rose to 85.0\%, compared with 71.7\% for the first version and 81.7\% for the LLM alone. On the 
+RAGTruth answers it was 74.0\%, which is no improvement over the 75.0\% of the first version. The recheck was the cause. It 
+agreed with the judge too easily: 25 answers were flagged only because of it, 5 of them rightly and 20 wrongly. Most of the wrong 
+ones contained a small addition that the source does not mention.
+
+In the third round, one rule was therefore changed. A doubt of the judge now rejects a fact only if the source contradicts it. 
+Facts that the source does not mention are left to the first check. With this rule, balanced accuracy is 81.4\% on the RAGTruth 
+answers, with 12 instead of 28 false alarms, and 83.3\% on the summaries, with no false alarm. The price is four fewer detections 
+on each set. The rule was selected from four variants on the same answers, so these scores are likely to be too high and are not 
+test results.
 
 \subsection{Comparison in the Same Setup}
 \label{subsec:kgvs2Results}
