@@ -9,7 +9,7 @@ The repository holds three versions:
 | Knowledge | One fixed credit-score graph in Neo4j | A new graph for every source, in memory | Same as KGVS 1 |
 | Input | Credit-score questions | Any source (text or structured data) and an answer | Same as KGVS 1 |
 | Main idea | Check facts against a domain graph | Check facts against graph and source text | An LLM judge points to doubtful places, KGVS verifies them |
-| Tested on | 100 own questions, 4 LLMs | RAGTruth and QAGS, public datasets with human labels | In development, no final results yet |
+| Tested on | 100 own questions, 4 LLMs | RAGTruth and QAGS, public datasets with human labels | RAGTruth, QAGS and 198 new RAGTruth answers |
 | Code | [kgvs/](Methadology/Pipeline/kgvs) | [kgvs_dynamic.py](Methadology/KGVS_Dynamic/kgvs_dynamic.py) | [kgvs_v2.py](Methadology/KGVS_Dynamic/kgvs_v2.py) |
 
 **Contents:** [Architecture](#architecture-kgvs-1) · [What changed](#what-changed-from-the-original-system) · [What we compare](#what-we-compare) · [Results of KGVS 1](#results-of-kgvs-1) · [Limitations found](#limitations-found-in-kgvs-1) · [KGVS 2](#kgvs-2-enhancements) · [Try it](#try-it-in-the-browser) · [Running the tests](#running-the-tests) · [Original system](#original-system-credit-scoring)
@@ -129,15 +129,16 @@ KGVS and the judge use the same LLM, so a difference between them comes from the
 
 **Measures:** F1 on whole answers is the main one. Precision, recall, false alarm rate, balanced accuracy and the overlap with the marked words are also reported, with 95% intervals and corrected significance tests.
 
-### The Five Tests of KGVS 1
+### The Tests of KGVS 1
 
 | Test | Question | Status |
 |---|---|---|
 | 1. RAGTruth | Does KGVS find hallucinations better than the baselines? | Finished |
-| 2. Ablations | Which parts of KGVS help? | 5 of 7 finished |
-| 3. Explanations | Do two people agree with KGVS's verdicts and reasons? | Not started, rating pages ready |
+| 2. Ablations | Which parts of KGVS help? | Finished |
 | 4. Trained detector | How far is KGVS from LettuceDetect? | Finished |
 | 5. LLM with and without KGVS | Does KGVS improve the LLM? The LLM alone against the same LLM + KGVS on RAGTruth and [QAGS](https://github.com/W4ngatang/qags) (QAGS-C and QAGS-X, 474 news summaries, gain in balanced accuracy) | Finished |
+
+The numbers are the ones `daily.py` uses. Test 3, a rating of the explanations by two people, was planned and removed before it started.
 
 KGVS 1 was developed on 20 training answers and then frozen: the test runner refuses to start if [the frozen version](Methadology/KGVS_Dynamic/frozen/frozen.json) has changed. All rules and settings are in the [test plan](Methadology/KGVS_Dynamic/docs/KGVS_Test_Plan.pdf).
 
@@ -170,7 +171,23 @@ All numbers are percentages for whole answers.
 - KGVS 1 raises fewer false alarms than the same LLM alone on all three datasets.
 - It is significantly better than the LLM alone on RAGTruth.
 - **It does not improve the LLM on QAGS.** The drop there is not significant, and the average gain over all 870 answers is close to zero.
-- Test 2 is not finished. None of the five finished ablations showed a significant effect, so the value of single parts, including the graph, is not proven yet.
+
+**Test 2: which parts help?** The same 396 answers, with one part removed.
+
+| Version | F1 | Balanced accuracy | False alarms | p against KGVS 1 |
+|---|---:|---:|---:|---:|
+| **KGVS 1 (graph + text)** | 73.4 | 76.6 | 35.4 | |
+| Text only (no graph) | 71.1 | 74.0 | 40.1 | 0.832 |
+| Graph only (no text) | 60.2 | 56.4 | 84.0 | **0.004** |
+| No logic check | 74.4 | 77.7 | 33.3 | 0.677 |
+| No value check | 72.8 | 76.0 | 35.4 | 1.000 |
+| No evidence check | 74.9 | 78.3 | 29.5 | 0.832 |
+| No code checks | 74.2 | 77.7 | 29.5 | 1.000 |
+| First check only | 70.1 | 72.9 | 40.9 | 0.435 |
+
+- **The source text is essential.** The graph misses details, so with the graph alone KGVS flags 353 of 396 answers.
+- **The gain from the graph is not significant overall.** It seems to help on structured data (data-to-text: 74.8 against 62.3 without it) but not on question answering (77.8 against 82.3).
+- No other part has a proven effect.
 
 ## Limitations Found in KGVS 1
 
@@ -211,7 +228,30 @@ KGVS 2 combines both strengths: **the judge finds doubtful places, and KGVS veri
 
 Triple extraction was not changed, because in only 4 of the 101 summaries there was no fact at the doubted place.
 
-**Status: in development, no final results yet.** On the development answers, balanced accuracy is 81.4 on RAGTruth (108 answers; KGVS 1 75.0, Gemini alone 66.1) and 83.3 on QAGS (60 summaries; KGVS 1 71.7, Gemini alone 81.7). The last change was chosen on these same answers, so these are not test results. The changes were chosen after looking at errors on RAGTruth and QAGS. A comparison on those answers shows what the changes do, but it is not an independent test. For that, 198 RAGTruth test answers that no version has seen are kept aside.
+### Results of KGVS 2
+
+KGVS 2 was frozen before these runs.
+
+| Balanced accuracy (F1) | Answers | LLM alone | KGVS 1 | KGVS 2 |
+|---|---:|---:|---:|---:|
+| **RAGTruth, new answers (independent test)** | 198 | 73.0 (68.8) | 76.9 (71.9) | **82.6 (77.8)** |
+| RAGTruth | 396 | 68.3 (67.7) | 76.6 (73.4) | **81.0 (77.5)** |
+| QAGS-C | 235 | **79.1 (82.5)** | 72.8 (65.3) | 78.1 (73.9) |
+| QAGS-X | 239 | **77.4 (81.0)** | 72.1 (65.3) | 76.6 (73.0) |
+
+| Caught / false alarms | LLM alone | KGVS 1 | KGVS 2 |
+|---|---:|---:|---:|
+| RAGTruth, new (74 hallucinated, 124 correct) | 74 / 67 | 69 / 49 | 65 / 28 |
+| RAGTruth (159, 237) | 156 / 146 | 141 / 84 | 134 / 53 |
+| QAGS (245, 229) | 226 / 82 | 126 / 15 | 152 / 17 |
+
+**Only the 198 new answers are an independent test.** The changes were chosen after looking at errors on the other answers.
+
+- **Better than the LLM alone on the new answers:** +9.6 points of balanced accuracy (p = 0.007).
+- **Better than KGVS 1 on every dataset**, but on the new answers the gain of +5.8 narrowly misses significance (p = 0.057).
+- **Not better than the LLM alone on QAGS.**
+- **It still misses more errors than the LLM alone.** The lower number of false alarms has this price.
+- On the new question answering answers it was worse than KGVS 1 (72.2 against 82.5), with only 9 hallucinated answers in this group.
 
 **Known limit of the design:** an error that the judge does not see cannot be flagged, unless it breaks a domain rule.
 
@@ -252,7 +292,7 @@ python -m unittest                                 # offline tests, no model nee
 | `baselines.py`, `trained_detector.py` | The methods it is compared with |
 | `run_ragtruth.py`, `qags.py` | Run a method on RAGTruth or on QAGS |
 | `credit.py` | The credit-score rules, an example of domain rules (used by the web app) |
-| `score.py`, `ablations.py`, `rating.py` | Results, effect of each part, human ratings |
+| `score.py`, `ablations.py` | Results, effect of each part |
 
 ## Original System: Credit Scoring
 
@@ -406,7 +446,7 @@ The pipeline produces a structured JSON state for each answer and generates a PD
 - Final per-triple verification verdicts
 - A human-readable legend for each classification
 
-### Evaluation of the Original System
+### Side Evaluation of the Original System
 
 The repository contains two experimental question datasets:
 
@@ -427,7 +467,7 @@ The evaluation files contain 100 model-answer records for each of:
 
 This creates **400 model-answer records in total**. System-level detector judgments are stored separately in [System_Detect.json](Methadology/Evaluation/System_Detect.json).
 
-The labels were made by one person, and the original answers were not saved, only their counts. These results are therefore **not used as main results** anymore.
+The labels were made by one person, and the original answers were not saved, only their counts. The thesis therefore reports these results only as a **side evaluation on a created dataset**.
 
 ## Repository Structure
 
@@ -566,15 +606,14 @@ Run the cells in order. The pipeline expects:
 
 - A verdict is only as good as the source and the extracted facts.
 - `UNVERIFIABLE` means that no decision was possible. It does not prove that a claim is false.
-- KGVS 1 was tested on 870 answers from two public datasets, with one LLM.
+- KGVS 1 and KGVS 2 were tested on 1,068 answers from two public datasets, with one LLM. For KGVS 2, only 198 of them are an independent test.
 - The credit-score table is the thesis's own. Its values should be reviewed by an expert before real use.
 
 ## Next Steps
 
-1. Finish tests 2 and 3 of KGVS 1 and publish all results, also where KGVS is worse.
-2. Compare KGVS with a similar system that checks facts one by one, such as RefChecker.
-3. Finish the development of KGVS 2, freeze it, and test it on answers that no version has seen.
-4. Reduce the number of LLM requests per answer.
+1. Compare KGVS with a similar system that checks facts one by one, such as RefChecker.
+2. Test KGVS 2 on a further dataset that had no influence on its design.
+3. Reduce the number of LLM requests per answer.
 
 ## Citation
 

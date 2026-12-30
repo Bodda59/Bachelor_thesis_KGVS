@@ -91,7 +91,7 @@ deep subprime $<$ subprime $<$ near prime $<$ prime $<$ super prime.
 \label{app:dataset-samples}
 % ═══════════════════════════════════════════════════════════════════
 
-The evaluation dataset consists of 100 manually constructed questions
+The dataset of the side evaluation (Section~\ref{sec:firstEval}) consists of 100 manually constructed questions
 covering the consumer credit scoring domain. Questions are divided into
 40 single-relationship questions (targeting one relationship type each)
 and 60 two-relationship questions (covering all pairwise combinations of
@@ -198,6 +198,72 @@ Q075 & Max DTI + risk tier
 \hline
 \end{tabular}
 \end{table}
+
+% ═══════════════════════════════════════════════════════════════════
+\chapter{Details of the Side Evaluation}
+\label{app:side-eval}
+% ═══════════════════════════════════════════════════════════════════
+
+This appendix adds details to the side evaluation of Section~\ref{sec:firstEval}. 
+Figure~\ref{fig:triples_vs_hallucinations} shows how many triples each model produced, 
+Figure~\ref{fig:system_accuracy} shows the scores per model, and Table~\ref{tab:hallucination_types} shows the types.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{Chart1.png}
+\caption{Side evaluation: generated triples and hallucinations per model.}
+\label{fig:triples_vs_hallucinations}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\textwidth]{chart2.png}
+\caption{Side evaluation: precision, recall and F1 per model. The dashed line marks the overall F1.}
+\label{fig:system_accuracy}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\caption{Side evaluation: hallucinations by type and model. ``Wrong'' counts triples that were flagged 
+but were correct or have another type.}
+\label{tab:hallucination_types}
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Model} & \textbf{Type} & \textbf{Gen.} & 
+\textbf{Correct} & \textbf{Missed} & \textbf{Wrong} \\
+\midrule
+\multirow{4}{*}{GLM}
+ & Fabricated Fact       & 131 & 129 & 2 & 5 \\
+ & Rule Violation        & 1   & 1   & 0 & 5 \\
+ & Predicate Mismatch    & 0   & 0   & 0 & 0 \\
+ & Logical Inconsistency & 3   & 3   & 0 & 0 \\
+\midrule
+\multirow{4}{*}{GPT}
+ & Fabricated Fact       & 149 & 146 & 3 & 6 \\
+ & Rule Violation        & 14  & 14  & 0 & 4 \\
+ & Predicate Mismatch    & 8  & 8  & 0 & 0 \\
+ & Logical Inconsistency & 3   & 3   & 0 & 2 \\
+\midrule
+\multirow{4}{*}{LLaMA}
+ & Fabricated Fact       & 189 & 185 & 4 & 33 \\
+ & Rule Violation        & 14  & 14  & 0 & 20 \\
+ & Predicate Mismatch    & 3   & 3   & 0 & 3  \\
+ & Logical Inconsistency & 11  & 9  & 2 & 3  \\
+\midrule
+\multirow{4}{*}{Mistral}
+ & Fabricated Fact       & 152 & 146 & 6 & 12 \\
+ & Rule Violation        & 12  & 10  & 2 & 9 \\
+ & Predicate Mismatch    & 12  & 12  & 0 & 0 \\
+ & Logical Inconsistency & 7   & 7   & 0 & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fabricated facts are by far the most frequent type for all four models. Predicate mismatches and logical 
+inconsistencies are rare. LLaMA has the most wrong rule violations (20), because numbers in its longer explanations were read as claims.
+
+The totals over all models agree with Table~\ref{tab:f1_scores}, but the split by model does not agree exactly: LLaMA has one hallucination less 
+here and Mistral one more, and the false positives are divided differently. The single labels were not kept, so this cannot be corrected.
 
 % ═══════════════════════════════════════════════════════════════════
 \chapter{System Prompts}

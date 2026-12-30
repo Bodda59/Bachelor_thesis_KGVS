@@ -25,12 +25,13 @@ and with code.
 
 The main research question was: \textit{How can symbolic 
 domain knowledge be used to detect logically or factually inconsistent LLM 
-outputs?} The thesis answers it with a pipeline that compares single facts with evidence. In 
-the credit scoring domain, the original system found 97.32\% of the labelled 
-hallucinations with an F1 of 91.75\%, although without a competing method. In the main 
+outputs?} The thesis answers it with a pipeline that compares single facts with evidence. In the main 
 evaluation on 396 answers of the public RAGTruth dataset, the extended system reached an F1 
 of 73.4\%, significantly better than the same LLM as a judge (67.7\%) and than RAG with 
-NLI (63.8\%).
+NLI (63.8\%). Its errors led to a revised version, KGVS 2, in which the LLM judge points to doubtful facts and KGVS decides with 
+evidence. On 198 RAGTruth answers that no version had seen, KGVS 2 reached an F1 of 77.8\%, against 71.9\% for the first version and 
+68.8\% for the LLM alone. In balanced accuracy, the gain over the LLM alone is significant and the gain over the first version is not 
+($p = 0.057$).
 
 SQ1 asked what kinds of 
 hallucinations can be detected through constraint checking against a structured 
@@ -44,7 +45,11 @@ same LLM asked to check the answers, it does not: KGVS missed 18 of 159 hallucin
 RAGTruth and the LLM alone only 3. The benefit of KGVS lies in fewer false alarms, 84 instead 
 of 146 on 237 correct answers, which makes its overall detection significantly 
 better there. This gain did not carry over to the short news summaries of QAGS: KGVS again raised fewer 
-false alarms, but it found only about half of the hallucinated summaries, and the overall detection did not improve.
+false alarms, but it found only about half of the hallucinated summaries, and the overall detection did not improve. KGVS 2 found more of them (152 instead of 126 of 
+245), which made it about equal to the LLM alone, but not better.
+
+The ablations showed which evidence matters. With the graph alone, the system flagged most correct answers, so the source text is 
+essential. The graph added a small gain that was not significant overall and appeared mainly on structured data.
 
 These findings support checking single facts against evidence as a way 
 to make an LLM a more precise detector without any training data. They do not show that 
@@ -67,21 +72,27 @@ with other models.
 dataset, so the intervals are wide and small differences cannot be shown. The human labels also contain 
 borderline cases, in which KGVS is stricter than the annotators.
 
-\textbf{Unproven parts.} None of the five computed ablations showed a significant effect. The 
+\textbf{Unproven parts.} Only the source text had a significant effect in the ablations. Without the graph, balanced accuracy fell 
+by 2.6 points, which is not significant, so the value of the knowledge graph is not proven overall. The graph alone is not enough, 
+because it does not hold every detail of the source. The 
 logic check found no additional hallucinated answer on RAGTruth. The effect of the 
-domain rules was not measured separately. \tbatext{Add the result of the text-only and graph-only runs.}
+domain rules was not measured separately.
 
 \textbf{Cost.} KGVS needs about six to seven LLM requests per answer, while a judge needs one.
 
 \textbf{Missed errors.} KGVS misses more hallucinated answers than the same LLM as a judge. On the 
 short summaries of QAGS it missed about half of them, and in some of these cases the verdict was too lenient. In 
-settings where no error may be missed, the judge is the safer choice.
+settings where no error may be missed, the judge is the safer choice. KGVS 2 reduces this problem on QAGS but still misses 93 of 245 
+hallucinated summaries, and apart from domain rules it cannot flag an error that the judge does not see.
 
-\textbf{First evaluation.} The credit scoring results rest on 100 questions written by the 
-author, on labels by a single annotator, and on no competing method. The precision there also depended on how strictly the 
-evaluated LLM followed the output format, with 79.70\% for LLaMA and 95.00\% for GPT. 
-Triples with an unknown predicate were excluded as Unverifiable, so hallucinations 
-expressed through them are not counted.
+\textbf{Data used for the design of KGVS 2.} KGVS 2 was designed after looking at errors on the 396 RAGTruth answers and on QAGS. Only the 
+198 new answers are an independent test, and they come from the same dataset as the first 396.
+
+\textbf{Explanations not rated.} KGVS gives evidence and a reason for every verdict, but no person rated how good 
+they are.
+
+\textbf{Side evaluation.} The credit scoring dataset was written and labelled by the author, and no other method was compared 
+on it. It only shows how the original system behaves in its own domain.
 
 \textbf{Logical patterns.} Only the described types of contradictions are covered. Other 
 patterns, such as transitivity violations or cardinality constraints, are not detected.
@@ -90,8 +101,14 @@ patterns, such as transitivity violations or cardinality constraints, are not de
 \section{Future work}\label{sec:future}
 Several directions can extend and improve the system.
 
-\textbf{An independent test of KGVS 2.} Section~\ref{sec:kgvs2} presents a revised version whose design is based on 
-the errors of the first one. It should be tested on RAGTruth answers that no version has seen and on a further dataset.
+\textbf{Further tests of KGVS 2.} The independent test in Section~\ref{subsec:kgvs2New} covers one dataset. KGVS 2 should be tested on a 
+further dataset that had no influence on its design. The results also suggest a setting for how strict the recheck is, 
+since the best strictness differed between RAGTruth and QAGS.
+
+\textbf{Rating by people.} Several people should rate whether the evidence and reasons of KGVS are correct and helpful.
+
+\textbf{Use of the graph.} The graph seemed to help on structured data but not on question answering. A test planned for this 
+question could show when building a graph is worth its cost.
 
 \textbf{More models and data.} The comparison should be repeated with further LLMs and with 
 datasets from other fields, such as medicine or law, to test how general the results are.

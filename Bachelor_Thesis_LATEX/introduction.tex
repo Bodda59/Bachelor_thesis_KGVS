@@ -130,13 +130,17 @@ are compared with KGVS in Section~\ref{sec:novelty}. The main contributions of t
 
     \item We evaluate the extended system on 396 answers of the public 
     RAGTruth dataset against the same LLM as a judge, RAG with NLI, and a trained 
-    detector, with ablations and a human rating of the explanations. An earlier evaluation on 100 credit scoring questions with four LLMs 
-    is reported as well.
+    detector, with ablations that measure what the graph and the source text each add. A small side evaluation covers the original system on a credit scoring dataset created for this 
+    thesis.
 
     \item We compare the same LLM with and without KGVS on 870 answers from RAGTruth and 
     the two parts of QAGS. KGVS raises fewer false alarms on all three, but it improves the overall detection only 
     on RAGTruth. On the short summaries of QAGS it misses about half of the hallucinated ones, and we analyse a sample of these 
     errors.
+
+    \item We use these errors to design KGVS 2, in which an LLM judge points to doubtful facts and KGVS decides with 
+    evidence. On 198 RAGTruth answers that no version had seen, it is significantly better than the LLM alone in balanced accuracy. The gain 
+    over the first version narrowly misses significance.
 
 \end{itemize}
 
@@ -154,9 +158,9 @@ The remainder of this thesis is organized as follows:
     the model selection experiments conducted at each stage, and its extension 
     to any source.
     
-    \item Chapter~\ref{chap:eval} presents the first evaluation of KGVS on credit 
-    scoring and the main evaluation of the extended system on public datasets, 
-    including the comparison with other detection methods.
+    \item Chapter~\ref{chap:eval} presents the evaluation of the extended system on public datasets, 
+    including the comparison with other detection methods, and a small side evaluation 
+    of the original system.
     
     \item Chapter~\ref{chap:conc} summarizes the findings of this 
     thesis, discusses the limitations of the proposed system, and 

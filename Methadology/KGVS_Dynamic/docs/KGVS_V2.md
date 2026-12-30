@@ -1,7 +1,7 @@
 # KGVS 2
 
 KGVS 2 is KGVS with four edits. It is in `kgvs_v2.py`. Version 1 (`kgvs_dynamic.py`) is frozen and unchanged,
-and the main results in the thesis come from version 1. **KGVS 2 has only been tried on development data.**
+and tests 1 to 5 in the thesis belong to version 1. **KGVS 2 is frozen and all its tests are finished.**
 
 ## Architecture
 
@@ -84,6 +84,30 @@ decision changed, so the saved verdicts of round 2 were scored again without new
 This rule was picked from four variants on these same 168 answers, so its scores here are optimistic. It costs
 detections: 4 fewer on each set than in round 2. The gain over KGVS 1 on RAGTruth is +6.4 (-1.2 to +13.5). On
 RAGTruth alone, no recheck at all would be better, on QAGS it would be much worse.
+
+## Results
+
+Balanced accuracy, with caught / false alarms:
+
+| Data | Gemini alone | KGVS 1 | KGVS 2 |
+|---|---|---|---|
+| **`new`, 198 answers (independent)** | 73.0 (74 / 67) | 76.9 (69 / 49) | **82.6 (65 / 28)** |
+| `same-ragtruth`, 396 | 68.3 (156 / 146) | 76.6 (141 / 84) | **81.0 (134 / 53)** |
+| `same-qags`, QAGS-C, 235 | **79.1 (113 / 39)** | 72.8 (62 / 6) | 78.1 (75 / 6) |
+| `same-qags`, QAGS-X, 239 | **77.4 (113 / 43)** | 72.1 (64 / 9) | 76.6 (77 / 11) |
+
+On `new`, the gain is +9.6 over Gemini alone (+3.5 to +15.3, p = 0.007) and +5.8 over KGVS 1 (+0.1 to +11.3,
+p = 0.057), with Holm's correction for the two comparisons.
+
+Balanced accuracy without single edits:
+
+| | `same-ragtruth` | QAGS-C | QAGS-X | `new` |
+|---|---|---|---|---|
+| KGVS 2 | 81.0 | 78.1 | 76.6 | 82.6 |
+| Without confirm | 74.6 | 76.3 | 75.7 | 76.6 |
+| Without recheck | 80.5 | 74.5 | 73.4 | 81.5 |
+| Without logic | 80.7 | 78.1 | 76.6 | 82.6 |
+| Recheck of round 2 | 77.3 | 83.4 | 80.6 | 77.5 |
 
 ## Limits
 

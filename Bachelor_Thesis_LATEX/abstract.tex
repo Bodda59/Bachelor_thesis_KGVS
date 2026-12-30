@@ -27,15 +27,17 @@ inconsistencies by comparing triples against each other, and for factual
 inconsistencies by comparing them against evidence retrieved from the 
 knowledge graph. The system also categorizes detected hallucinations as 
 either factually or logically inconsistent, with further fine-grained 
-subcategories for each type. In a first evaluation on 100 self-written credit scoring 
-questions, the original system reached an F1 score of 91.75\% on single triples, but without a competing method. The 
-main evaluation therefore tests the extended system on 396 answers of the public RAGTruth dataset with human 
+subcategories for each type. The 
+main evaluation tests the extended system on 396 answers of the public RAGTruth dataset with human 
 labels. KGVS reaches an F1 score of 73.4\% on whole answers, significantly better than the same LLM used as a judge (67.7\%) and than 
 retrieval with an NLI model (63.8\%). The gain comes from fewer false alarms (35.4\% against 61.6\% for the judge), while the judge 
 misses fewer hallucinated answers. On the short news summaries of the QAGS dataset, KGVS also raises fewer false alarms, but it finds only about half of the 
-hallucinated summaries and does not improve on the judge. A detector trained on RAGTruth is slightly but not significantly better (75.3\%). These results 
+hallucinated summaries and does not improve on the judge. A detector trained on RAGTruth is slightly but not significantly better (75.3\%). Ablations show that the source text is essential as evidence, while the gain from the graph is small and not significant overall. The errors 
+led to a revised version, KGVS 2, in which the judge points to doubtful facts and KGVS decides with evidence. On 198 RAGTruth answers that no 
+version had seen, KGVS 2 reaches an F1 score of 77.8\%, against 68.8\% for the judge alone and 71.9\% for the first version. In balanced accuracy, the gain over the 
+judge is significant and the gain over the first version narrowly misses significance. On QAGS, KGVS 2 is about equal to the judge. These results 
 suggest that checking single facts against evidence makes an LLM a more precise detector without any training data, at the 
-cost of more requests per answer.
+cost of more requests per answer. A small side evaluation of the original system on a self-created credit scoring dataset is also reported.
 
 \vspace{1em}
 \noindent\textbf{Keywords:} hallucination detection, large language models, 
