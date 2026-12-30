@@ -2,7 +2,7 @@
 
 AI models sometimes write things that sound right but are wrong. These errors are called **hallucinations**.
 
-**KGVS** (Knowledge Graph Verification System) finds them. It splits an answer into single facts, checks each fact against the source, and gives **evidence and a reason** for every decision. It needs no training data.
+**KGVS** (Knowledge-Grounded Verification System) finds them. It splits an answer into single facts, checks each fact against the source, and gives **evidence and a reason** for every decision. It needs no training data.
 
 This is my bachelor thesis project at the German University in Cairo.
 
@@ -105,7 +105,7 @@ If you use this methodology in academic work, cite the accompanying bachelor the
 
 ```bibtex
 @thesis{kgvs_bachelor_thesis,
-  title  = {LLM Hallucination Detection via Knowledge Augmentation},
+  title  = {LLM Hallucination Detection via Knowledge-Grounded Fact Verification},
   author = {Mohammed Mahmoud Elnaggar},
   school = {Bachelor Thesis},
   year   = {2026}

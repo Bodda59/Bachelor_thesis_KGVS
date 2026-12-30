@@ -64,7 +64,7 @@ hallucinations better than the LLM alone.
 \section{Proposed Approach: KGVS}
 \label{sec:kgvs_approach}
 
-To answer these questions, this thesis proposes KGVS (Knowledge Graph 
+To answer these questions, this thesis proposes KGVS (Knowledge-Grounded 
 Verification System), a neurosymbolic hallucination detection pipeline 
 that verifies LLM outputs against a structured knowledge graph. Instead of checking against unstructured reference text, relying on 
 self-consistency, or using task-specific NLI models, KGVS performs 
@@ -91,7 +91,8 @@ enumerable and can be stored in a structured knowledge base prior to
 deployment. To make KGVS usable and testable outside such a domain, this thesis 
 also presents an extended version. It builds a knowledge graph from any given 
 source, uses the source text as additional evidence, and checks its verdicts a 
-second time and with code. This version is evaluated on public datasets with 
+second time and with code. The name \emph{knowledge-grounded} covers both kinds of evidence: the knowledge graph 
+and the source text. This version is evaluated on public datasets with 
 human labels.
 
 \section{Contributions}
@@ -102,7 +103,7 @@ are compared with KGVS in Section~\ref{sec:novelty}. The main contributions of t
 
 \begin{itemize}
 
-    \item We propose KGVS (Knowledge Graph Verification System), a 
+    \item We propose KGVS (Knowledge-Grounded Verification System), a 
     neurosymbolic closed-domain hallucination detection system that 
     verifies LLM outputs against a structured knowledge graph through 
     direct triple-to-triple comparison, without relying on NLI models.
