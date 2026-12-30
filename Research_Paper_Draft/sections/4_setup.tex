@@ -1,0 +1,47 @@
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Datasets}
+\label{sec:setup_data}
+% \citep{niu2024ragtruth}, \citep{wang2020qags}, \citep{see2017get}, \citep{narayan2018xsum}
+\todo{RAGTruth and QAGS, and how the answers were drawn. An answer counts as hallucinated if people marked at least one error.}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrr}
+        \toprule
+        \textbf{Data} & \textbf{Answers} & \textbf{Halluc.} & \textbf{Correct} \\
+        \midrule
+        RAGTruth-new & 198 & 74 & 124 \\
+        \midrule
+        RAGTruth-dev & 396 & 159 & 237 \\
+        QAGS-C & 235 & 122 & 113 \\
+        QAGS-X & 239 & 123 & 116 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Data used in the evaluation. Only RAGTruth-new had no influence on the design of \kgvs{}.}
+    \label{tab:data}
+\end{table}
+
+\subsection{Compared Systems}
+\label{sec:setup_systems}
+% \citep{zheng2023judging}, \citep{he2023debertav3}, \citep{laurer2024less}, \citep{kovacs2025lettucedetect}, \citep{anil2023gemini}
+\todo{\judge{} (the same LLM alone), \base{} (the earlier version: no judge, and without the three smaller changes, see Appendix~\ref{app:changes}), RAG+NLI and LettuceDetect. State the model: Gemini 3.5 Flash-Lite for all LLM steps.}
+
+\subsection{Measures}
+\label{sec:setup_measures}
+% \citep{holm1979simple}
+\todo{F1 and balanced accuracy on whole answers, false alarms, 95\% intervals from resampled sources, paired randomization test, Holm's correction.}
+
+\begin{equation}
+    \text{BA} = \frac{1}{2}\left(\frac{\text{TP}}{\text{TP}+\text{FN}} + \frac{\text{TN}}{\text{TN}+\text{FP}}\right)
+    \label{eq:ba}
+\end{equation}
+
+\subsection{Development and Protocol}
+\label{sec:setup_protocol}
+% Keep this section, even if it is short. Reviewers must know which data influenced the design.
+% The p-values on RAGTruth-new are corrected for two comparisons: with the LLM judge and with KGVS-base.
+\todo{One paragraph: \base{} came first. \kgvs{} was designed by analysing its errors on RAGTruth-dev and QAGS. 108 RAGTruth training answers and 60 of the QAGS summaries were used for tuning. The system was then frozen before it ran on RAGTruth-new. Therefore only RAGTruth-new is an independent test.}

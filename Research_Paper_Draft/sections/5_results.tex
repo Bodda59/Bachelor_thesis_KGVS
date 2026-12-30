@@ -1,0 +1,152 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Independent Test}
+\label{sec:results_new}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrr}
+        \toprule
+        \textbf{System} & \textbf{Caught} & \textbf{False al.} & \textbf{F1} & \textbf{BA} \\
+         & \textbf{of 74} & \textbf{of 124} & & \\
+        \midrule
+        \judge{} & \textbf{74} & 67 & 68.8 & 73.0 \\
+        \base{}  & 69 & 49 & 71.9 & 76.9 \\
+        \kgvs{}  & 65 & \textbf{28} & \textbf{77.8} & \textbf{82.6} \\
+        \bottomrule
+    \end{tabular}
+    \caption{Independent test on the 198 answers of RAGTruth-new. F1 and balanced accuracy (BA) in percent.}
+    \label{tab:new}
+\end{table}
+
+% BA gain over the LLM judge: +9.6 points, 95% interval 3.5 to 15.3, p = 0.007 (Holm): significant
+% BA gain over KGVS-base:     +5.8 points, 95% interval 0.1 to 11.3, p = 0.057 (Holm): NOT significant
+\todo{Main result, see Table~\ref{tab:new}. Give the gain, the interval and the $p$-value. Say that the gain over \base{} narrowly misses significance, and that \kgvs{} misses 9 answers that the judge finds.}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrrr}
+        \toprule
+        \textbf{Task} & \textbf{Halluc.} & \textbf{Correct} & \textbf{Judge} & \textbf{Base} & \textbf{\kgvs{}} \\
+        \midrule
+        Data-to-text & 47 & 19 & 60.5 & 77.9 & \textbf{85.2} \\
+        Summary & 18 & 48 & 81.2 & 67.0 & \textbf{86.5} \\
+        QA & 9 & 57 & 70.2 & \textbf{82.5} & 72.2 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Balanced accuracy on RAGTruth-new by task, in percent.}
+    \label{tab:tasks}
+\end{table}
+
+\todo{See Table~\ref{tab:tasks}. \kgvs{} is best for data-to-text and summaries, but worse than \base{} for question answering, which has only 9 hallucinated answers, so its value is uncertain.}
+
+\subsection{Results on the Development Data}
+\label{sec:results_dev}
+
+\begin{table*}[t]
+    \centering
+    \small
+    \begin{tabular}{lrrrrrrrrrr}
+        \toprule
+         & & \multicolumn{3}{c}{\textbf{Caught / false alarms}} & \multicolumn{3}{c}{\textbf{F1}} & \multicolumn{3}{c}{\textbf{Balanced accuracy}} \\
+        \cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(l){9-11}
+        \textbf{Data} & \textbf{Answers} & \textbf{Judge} & \textbf{Base} & \textbf{\kgvs{}} & \textbf{Judge} & \textbf{Base} & \textbf{\kgvs{}} & \textbf{Judge} & \textbf{Base} & \textbf{\kgvs{}} \\
+        \midrule
+        RAGTruth-dev & 396 & 156 / 146 & 141 / 84 & 134 / 53 & 67.7 & 73.4 & \textbf{77.5} & 68.3 & 76.6 & \textbf{81.0} \\
+        QAGS-C & 235 & 113 / 39 & 62 / 6 & 75 / 6 & \textbf{82.5} & 65.3 & 73.9 & \textbf{79.1} & 72.8 & 78.1 \\
+        QAGS-X & 239 & 113 / 43 & 64 / 9 & 77 / 11 & \textbf{81.0} & 65.3 & 73.0 & \textbf{77.4} & 72.1 & 76.6 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Results on the data that influenced the design of \kgvs{}, in percent. They show what the design changes do and are not an independent test.}
+    \label{tab:dev}
+\end{table*}
+
+\todo{See Table~\ref{tab:dev}. Better than the judge on RAGTruth-dev, about equal in balanced accuracy on QAGS, lower F1 on QAGS.}
+
+\subsection{Comparison with Other Detectors}
+\label{sec:results_baselines}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrr}
+        \toprule
+        \textbf{System} & \textbf{Caught} & \textbf{False al.} & \textbf{F1} & \textbf{BA} \\
+         & \textbf{of 159} & \textbf{of 237} & & \\
+        \midrule
+        Flag everything & 159 & 237 & 57.3 & 50.0 \\
+        RAG+NLI & 139 & 138 & 63.8 & 64.6 \\
+        \judge{} & 156 & 146 & 67.7 & 68.3 \\
+        \base{} & 141 & 84 & 73.4 & 76.6 \\
+        LettuceDetect$^\dagger$ & 119 & 38 & 75.3 & 79.4 \\
+        \kgvs{}$^\ddagger$ & 134 & 53 & 77.5 & 81.0 \\
+        \bottomrule
+    \end{tabular}
+    \caption{All systems on RAGTruth-dev, in percent. $^\dagger$Trained on RAGTruth. $^\ddagger$Designed after its errors on this data were known.}
+    \label{tab:baselines}
+\end{table}
+
+% p-values of KGVS-base on F1 (Holm): RAG+NLI 0.001, LLM judge 0.023, LettuceDetect 0.533 (not significant)
+\todo{See Table~\ref{tab:baselines}. Do not claim that \kgvs{} beats LettuceDetect, because this data influenced its design.}
+
+\subsection{Ablations}
+\label{sec:results_ablations}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrr}
+        \toprule
+         & \multicolumn{2}{c}{\textbf{RAGTruth}} & \multicolumn{2}{c}{\textbf{QAGS}} \\
+        \cmidrule(lr){2-3}\cmidrule(l){4-5}
+        \textbf{Variant} & \textbf{new} & \textbf{dev} & \textbf{C} & \textbf{X} \\
+        \midrule
+        \kgvs{} & 82.6 & 81.0 & 78.1 & 76.6 \\
+        \midrule
+        $-$ judge confirms & 76.6 & 74.6 & 76.3 & 75.7 \\
+        $-$ recheck & 81.5 & 80.5 & 74.5 & 73.4 \\
+        $-$ logic rule & 82.6 & 80.7 & 78.1 & 76.6 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Balanced accuracy of \kgvs{} without single parts, in percent. Not tested for significance.}
+    \label{tab:ablations}
+\end{table}
+
+\todo{See Table~\ref{tab:ablations}. The confirmation by the judge matters most on RAGTruth, the recheck on QAGS. The logic rule has almost no effect.}
+
+\subsection{Evidence Sources}
+\label{sec:results_evidence}
+
+\begin{table}[t]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrr}
+        \toprule
+        \textbf{Evidence} & \textbf{F1} & \textbf{BA} & \textbf{False al.} & \textbf{$p$} \\
+        \midrule
+        Graph and text & 73.4 & 76.6 & 35.4 & -- \\
+        Text only & 71.1 & 74.0 & 40.1 & 0.832 \\
+        Graph only & 60.2 & 56.4 & 84.0 & 0.004 \\
+        \bottomrule
+    \end{tabular}
+    \caption{\base{} with different evidence on RAGTruth-dev, in percent. The $p$-value tests the F1 difference to the first row (Holm's correction over all variants in Appendix~\ref{app:base_ablations}).}
+    \label{tab:evidence}
+\end{table}
+
+% BA without the graph: -2.6 points, 95% interval -6.5 to +1.1: not significant
+% The graph alone flags 353 of 396 answers. It rejects 38.7% of all facts as fabricated, the full system 9.2%.
+\todo{See Table~\ref{tab:evidence}. The source text is essential, because the graph misses details. The gain from the graph is not significant. Say clearly that this was measured in \base{}, not in \kgvs{}.}
+
+\subsection{Error Analysis}
+\label{sec:results_errors}
+% KGVS missed 25 hallucinated answers on RAGTruth-dev and 93 on QAGS, 118 in total.
+%   22: the judge had no doubt. 75: the recheck rejected a fact only as "not mentioned", which does not count.
+\todo{Why \kgvs{} misses errors, with one short example.}

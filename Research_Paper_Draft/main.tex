@@ -1,0 +1,64 @@
+% KGVS paper. Compile this file with pdfLaTeX (Overleaf: Menu > Compiler > pdfLaTeX).
+\documentclass[11pt]{article}
+
+% preprint = shows the author names and page numbers (use this while you write)
+% review   = hides the author names, with line numbers (use this to SUBMIT)
+% final    = shows the author names (after acceptance)
+\usepackage[preprint]{acl}
+
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+
+% ---- Names of the systems. Change them here once. ----
+\newcommand{\kgvs}{KGVS}              % the latest version (KGVS 2 in the thesis)
+\newcommand{\base}{KGVS-base}         % the earlier version (KGVS 1 in the thesis)
+\newcommand{\judge}{LLM judge}        % the same LLM alone
+
+% ---- Red notes. Delete each note when its text is written. ----
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+% To hide all notes that are left, use this line instead:
+% \renewcommand{\todo}[1]{}
+
+\title{KGVS: Combining an LLM Judge with Fact-Level Verification \\ for Hallucination Detection}
+
+% Hidden when the option above is "review" (the PDF then says "Anonymous ACL submission").
+\author{Mohammed Mahmoud Elnaggar \\
+  German University in Cairo \\
+  \texttt{mohammed.elnaggar@student.guc.edu.eg} \\\And
+  Nourhan Ehab Azab \\
+  German University in Cairo \\
+  \texttt{nourhan.ehab@guc.edu.eg}}
+
+\begin{document}
+\maketitle
+
+\input{sections/0_abstract}
+\input{sections/1_introduction}
+\input{sections/2_related_work}
+\input{sections/3_method}
+\input{sections/4_setup}
+\input{sections/5_results}
+\input{sections/6_discussion}
+\input{sections/7_conclusion}
+\input{sections/8_limitations}
+
+% Only in the final version, because it can reveal who you are:
+% \section*{Acknowledgments}
+
+% Prints ALL references so that you can see them. Delete this line before you submit:
+% then only the papers you cite are printed.
+\nocite{*}
+\bibliography{references}
+
+\appendix
+\input{sections/appendix}
+
+\end{document}

@@ -1,0 +1,39 @@
+\section{Method}
+\label{sec:method}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/kgvs_architecture.pdf}
+    \caption{Overview of \kgvs{}. Every fact of the answer is checked against a graph and the text of the source. An LLM judge marks doubtful places. An answer is flagged only if a fact is rejected and the judge doubts the same place.}
+    \label{fig:architecture}
+\end{figure*}
+
+\todo{Task: the input is a source and an answer. The output is a decision, the wrong words, and evidence for each fact. Refer to Figure~\ref{fig:architecture}.}
+
+\subsection{Building the Graph}
+\label{sec:method_graph}
+\todo{Text is read by the LLM. Structured data is converted by code. The graph is reused for all answers to one source.}
+
+\subsection{Extracting the Facts}
+\label{sec:method_facts}
+\todo{The answer is split into triples. A coverage check asks again for missed details. Each fact keeps its position in the answer.}
+
+\subsection{Finding Evidence}
+\label{sec:method_evidence}
+\todo{Names are matched to the graph. The evidence is graph facts plus source passages that share words with the fact.}
+
+\subsection{Verifying Each Fact}
+\label{sec:method_verify}
+\todo{First check with the whole sentence, second look, proof search, checks in code. Name the verdicts: correct, contradicted, fabricated, unverifiable.}
+
+\subsection{Doubts of the Judge}
+\label{sec:method_judge}
+\todo{The judge lists doubtful places. Accepted facts at these places are checked again, and missing facts are added. This recheck rejects a fact only if the source contradicts it.}
+
+\subsection{Logic Check}
+\label{sec:method_logic}
+\todo{Facts of the same answer that exclude each other. This counts only if the source also rejects one of them.}
+
+\subsection{Final Decision}
+\label{sec:method_decision}
+\todo{An answer is flagged if at least one rejected fact is also doubted by the judge. Consequence: an error that the judge does not see cannot be flagged. A small example helps here.}

@@ -1,0 +1,54 @@
+\section{All Ablations of \base{}}
+\label{app:base_ablations}
+
+\begin{table}[h]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrrr}
+        \toprule
+        \textbf{Variant} & \textbf{F1} & \textbf{BA} & \textbf{False al.} & \textbf{$p$} \\
+        \midrule
+        \base{} & 73.4 & 76.6 & 35.4 & -- \\
+        \midrule
+        Text only (no graph) & 71.1 & 74.0 & 40.1 & 0.832 \\
+        Graph only (no text) & 60.2 & 56.4 & 84.0 & 0.004 \\
+        No logic check & 74.4 & 77.7 & 33.3 & 0.677 \\
+        No value check & 72.8 & 76.0 & 35.4 & 1.000 \\
+        No evidence check & 74.9 & 78.3 & 29.5 & 0.832 \\
+        No code checks & 74.2 & 77.7 & 29.5 & 1.000 \\
+        First check only & 70.1 & 72.9 & 40.9 & 0.435 \\
+        \bottomrule
+    \end{tabular}
+    \caption{\base{} without single parts on the 396 answers of RAGTruth-dev, in percent. The $p$-value tests the F1 difference to the first row, corrected with Holm's method.}
+    \label{tab:base_ablations}
+\end{table}
+
+\begin{table}[h]
+    \centering
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{lrrr}
+        \toprule
+        \textbf{Evidence} & \textbf{Data-to-text} & \textbf{Summary} & \textbf{QA} \\
+        \midrule
+        Graph and text & 74.8 & 73.0 & 77.8 \\
+        Text only & 62.3 & 66.5 & 82.3 \\
+        Graph only & 51.1 & 51.8 & 60.1 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Balanced accuracy of \base{} by task and evidence, 132 answers per task, in percent.}
+    \label{tab:evidence_tasks}
+\end{table}
+
+% The split by task was made after the results were known: suggestive, not proof.
+% Text only and graph only extracted the facts again, so part of their difference can be random variation.
+\todo{Two or three sentences: only the source text has a significant effect. The graph seems to help on data-to-text, but not on QA.}
+
+\section{Differences between \base{} and \kgvs{}}
+\label{app:changes}
+\todo{The four changes: (1) the judge must confirm, (2) a stricter first check, (3) the recheck of doubted facts, (4) the logic rule.}
+
+\section{Prompts}
+\label{app:prompts}
+\todo{The prompts of the judge, the first check and the recheck.}
