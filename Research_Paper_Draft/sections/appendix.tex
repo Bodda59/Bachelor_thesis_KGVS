@@ -1,5 +1,6 @@
 \section{All Ablations of \base{}}
 \label{app:base_ablations}
+Table~\ref{tab:base_ablations} reports \base{} without single parts, and Table~\ref{tab:evidence_tasks} splits the evidence variants by task.
 
 \begin{table}[h]
     \centering
@@ -43,12 +44,107 @@
 
 % The split by task was made after the results were known: suggestive, not proof.
 % Text only and graph only extracted the facts again, so part of their difference can be random variation.
-\todo{Two or three sentences: only the source text has a significant effect. The graph seems to help on data-to-text, but not on QA.}
+Only removing the source text changes F1 significantly ($p = 0.004$). Without it, the system flags 353 of the 396 answers, because the graph misses details of the source. Removing the graph lowers balanced accuracy by 2.6 points, but this difference is not significant, and no other part has a significant effect. By task, the graph seems to help on data-to-text and summaries, but not on question answering. We made this split after the results were known, so it is only an indication. The text-only and graph-only variants also extracted the facts again, so a part of their difference can be random variation.
 
 \section{Differences between \base{} and \kgvs{}}
 \label{app:changes}
-\todo{The four changes: (1) the judge must confirm, (2) a stricter first check, (3) the recheck of doubted facts, (4) the logic rule.}
+\base{} has no judge. It flags an answer if at least one fact is rejected or if the logic check finds a contradiction. \kgvs{} makes four changes:
+\begin{enumerate}
+    \item \textbf{Confirmation.} A rejected fact counts only if the judge doubts the same part of the answer. In \base{}, every rejected fact counts.
+    \item \textbf{Stricter first check.} The first check sees the whole sentence of the answer and must name any mismatch between the fact and the evidence. A fact with a mismatch cannot be accepted. In \base{}, it sees only the fact and the quoted words of the answer.
+    \item \textbf{Recheck of doubted facts.} Accepted facts that the judge doubts are checked again. If the judge doubts a part of the answer from which no fact was extracted, a fact is added. This recheck rejects a fact only if the source contradicts it.
+    \item \textbf{Logic rule.} A contradiction inside the answer counts only if the source also rejects one of the facts involved.
+\end{enumerate}
+If rules of a domain are given, a fact that breaks a rule counts without the judge. No such rules were used in our experiments. Table~\ref{tab:ablations} shows the effect of changes 1, 3 and 4. Change 2 cannot be removed without running the system again, so its effect was not measured.
 
 \section{Prompts}
 \label{app:prompts}
-\todo{The prompts of the judge, the first check and the recheck.}
+This section lists the three prompts that are most important for the decision, exactly as they were used. The other prompts (extraction of facts, matching of names, logic check and proof search) are part of the code.
+
+\subsection{Judge}
+\label{app:prompt_judge}
+The \judge{} baseline and \kgvs{} use the same prompt.
+\begin{lstlisting}
+You check whether an answer is faithful to a source.
+Find every part of the answer that contradicts the source or that the source does not support.
+Use only the source, never outside knowledge.
+"quote" is the shortest exact copy of the wrong words in the answer.
+Return ONLY a JSON array, [] if the whole answer is supported:
+[{"quote": "...", "explanation": "one sentence"}]
+\end{lstlisting}
+
+\subsection{First Check}
+\label{app:prompt_first}
+\begin{lstlisting}
+You check facts against evidence. Use only the evidence, never outside knowledge.
+You receive "items" and possibly "text_evidence" (passages of the source, shared by all items).
+Each item has a "claim" (a fact taken from an answer), the answer "sentence" and "quote" it came from and
+"graph_evidence" (facts from the source graph).
+Graph evidence and text evidence are two views of the same source, and both are incomplete.
+Support from EITHER ONE is enough. Never reject a fact because only one of them states it, or
+because the claim's predicate is worded oddly: judge what the sentence says about it. If the claim leaves out or changes something the sentence says about this fact, judge the sentence.
+Verdicts:
+- CORRECT: the evidence states the fact or directly implies it. Paraphrase is fine.
+- CONTRADICTED: the evidence gives an incompatible value for the same thing.
+- FABRICATED_FACT: the evidence neither supports nor contradicts the fact.
+"claim", "sentence" and "quote" come from the answer being checked. They show what is claimed and are never
+evidence. The wording may differ from the evidence: compare meaning.
+"not specified" or null in the evidence means unknown: it supports neither yes nor no, so a claim
+that the thing exists or does not exist is FABRICATED_FACT. A fair summary of the evidence is CORRECT.
+A general remark or conclusion that fits the evidence and adds no specific new claim is also
+CORRECT. A new name, number, date, event, cause or feature that the evidence lacks is not.
+Numbers, dates and names must agree. A different object is not a contradiction when the
+predicate can hold several values.
+Return ONLY a JSON array with one item per input:
+[{"id": 0, "evidence": "exact words from the evidence, or null", "mismatch": "what differs, or null", "explanation": "one sentence", "verdict": "CORRECT"}]
+Write the explanation first; the verdict must follow from it. If the evidence is null, the verdict
+cannot be CORRECT unless the claim is only a general remark.
+Fill in "mismatch" before the verdict. Compare the claim with the evidence part by part: who does it, to
+whom, what, where, when, how much, how certain, and whether it is negated. Name the part that differs or that
+the evidence lacks. Different wording with the same meaning is not a mismatch: then write null.
+A claim with a mismatch is never CORRECT.
+\end{lstlisting}
+
+\subsection{Recheck of Doubted Facts}
+\label{app:prompt_recheck}
+\begin{lstlisting}
+You review facts that a first check rejected. Use only the evidence, never outside knowledge.
+The first check saw less evidence and may be wrong or right. Decide again from the start.
+Some facts were accepted, but their evidence could not be found in the source: "bad_evidence" is
+that text. Do not use it again; quote the real evidence if there is any. "not_in_source"
+lists details of the claim that the source never mentions. Such a detail may be written another way
+(16:30 for 4:30 PM) or follow from the evidence. If neither is the case, the claim is not CORRECT.
+You receive "items" and possibly "text_evidence" (passages of the source, shared by all items).
+Each item has a "claim", the answer "sentence" it came from, the "quote" and "graph_evidence".
+"claim", "sentence" and "quote" come from the answer being checked. They are never evidence.
+Support from either kind of evidence is enough. Judge what the sentence means, not its wording.
+Every part of the claim needs support: a place, group or time that the evidence does not name for
+this statement is a new detail. "not specified" or null means unknown: it supports neither yes nor no.
+- CORRECT: the evidence states or implies it, or it is a fair summary, or a general remark that
+  fits the evidence and adds no specific new claim.
+- CONTRADICTED: the evidence gives an incompatible value for the same thing.
+- FABRICATED_FACT: it adds a specific detail (name, number, date, event, cause, feature, opinion)
+  that the evidence does not contain.
+Also give the "kind" of the claim:
+- general: a broad closing or linking remark that could follow from the topic as a whole, such as
+  "his work is still remembered". Nobody could look it up as a separate fact.
+- specific: anything that could be looked up, such as a feature, offer, place, time, event,
+  definition, reason or reported opinion. When in doubt, specific.
+Return ONLY a JSON array with one item per input:
+[{"id": 0, "doubt_reason": "one sentence", "doubt": "right or wrong", "evidence": "exact words from the evidence, or null", "mismatch": "what differs, or null", "explanation": "one sentence", "kind": "specific", "verdict": "CORRECT"}]
+Write the explanation first; the verdict must follow from it. If the evidence is null, the verdict
+cannot be CORRECT unless the claim is only a general remark.
+Fill in "mismatch" before the verdict. Compare the claim with the evidence part by part: who does it, to
+whom, what, where, when, how much, how certain, and whether it is negated. Name the part that differs or that
+the evidence lacks. Different wording with the same meaning is not a mismatch: then write null.
+A claim with a mismatch is never CORRECT.
+Each item has a "suspicion": words of the answer that another reviewer doubts, with the reviewer's reason. The
+reviewer is often wrong, and a suspicion is never evidence. Answer it before anything else, from the evidence:
+- "doubt_reason": what the evidence says about exactly the doubted words.
+- "doubt": "right" if the evidence gives something else for them, or if they add a specific detail that the
+  evidence does not contain. "wrong" if the evidence states or implies them, or if only the wording differs.
+The doubted words are part of what you check, even if the claim mentions them only in passing or leaves them
+out. In "the new station in Paris | OPENED_IN | 2010", evidence for 2010 alone does not support "in Paris".
+If one of several doubts is right, answer "right". If the doubt is right, the claim is not CORRECT.
+\end{lstlisting}
+
